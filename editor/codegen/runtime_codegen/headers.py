@@ -193,6 +193,7 @@ def generate_runtime_api(
         "extern void text_arg_set(int n, int value);",
         "/* Signal bus: storage and delivery live in main.c, scripts only enqueue. */",
         "int signal_emit(int signal, Actor* emitter, int value);",
+        "int signal_delivered(int signal);",
         "",
         '#include "runtime_api_inline.h"',
         "",

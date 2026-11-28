@@ -29,7 +29,7 @@ from .parser import (
     ARRAY_CTOR, array_dims, GRID_CTOR, GRID_STEPS, grid_dims,
     DATA_NS, DATA_TABLE_NS, data_grid_ref, data_kind_alone,
     data_legacy_ref, data_table_ref, REQUIRE_FN, require_target, local_names,
-    assigned_names, sequence_name, signal_name, wait_call, WAIT_FN, WAIT_UNTIL_FN, WAIT_FNS,
+    assigned_names, sequence_name, signal_name, wait_call, WAIT_FN, WAIT_UNTIL_FN, WAIT_SIGNAL_FN, WAIT_FNS,
     SEQUENCE_PREFIX,
 )
 from . import lua_subset
@@ -2260,6 +2260,9 @@ class Checker:
                         f"{WAIT_FN}(): a duration in frames, written as a plain positive "
                         f"number : {WAIT_FN}(30). To wait on something other than a "
                         f"duration, use {WAIT_UNTIL_FN}(condition)."))
+            elif kind == WAIT_SIGNAL_FN:
+                if not isinstance(arg, ExprString) or not re.fullmatch(r"[a-z][a-z0-9_]*", arg.value):
+                    self.errors.append(CheckError("error", "wait_signal() expects a literal signal name in snake_case."))
             elif self._condition_is_frozen(arg):
                 self.errors.append(CheckError(
                     "error",

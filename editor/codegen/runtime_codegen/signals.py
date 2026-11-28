@@ -26,6 +26,7 @@ def signal_runtime_lines() -> list[str]:
         "    return 1;",
         "}",
         "static void signal_begin_frame(void) { g_signal_read ^= 1; g_signal_cursor = 0; g_signal_count[g_signal_read ^ 1] = 0; }",
+        "int signal_delivered(int id) { for(int i=0;i<g_signal_count[g_signal_read];i++) if(g_signal_queue[g_signal_read][i].id == id) return 1; return 0; }",
         "static int signal_next(int* id, Actor** emitter, int* value) {",
         "    if(g_signal_cursor >= g_signal_count[g_signal_read]) return 0;",
         "    Signal* s = &g_signal_queue[g_signal_read][g_signal_cursor++];",

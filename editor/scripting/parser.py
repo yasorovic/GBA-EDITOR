@@ -708,7 +708,8 @@ SEQUENCE_PREFIX = "on_sequence_"
 SIGNAL_PREFIX = "on_signal_"
 WAIT_FN         = "wait"
 WAIT_UNTIL_FN   = "wait_until"
-WAIT_FNS        = (WAIT_FN, WAIT_UNTIL_FN)
+WAIT_SIGNAL_FN  = "wait_signal"
+WAIT_FNS        = (WAIT_FN, WAIT_UNTIL_FN, WAIT_SIGNAL_FN)
 
 
 def sequence_name(fn_name: str) -> Optional[str]:

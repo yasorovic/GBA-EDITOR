@@ -599,6 +599,8 @@ def _check_signal_handlers(ctx: ValidationContext, scene):
         for function in functions:
             if name := signal_name(function):
                 handled.setdefault(name, []).append(owner)
+        for name in re.findall(r'wait_signal\s*\(\s*["\']([a-z][a-z0-9_]*)["\']', source):
+            handled.setdefault(name, []).append(owner)
         for name in re.findall(r'signal\s*:\s*emit\s*\(\s*["\']([a-z][a-z0-9_]*)["\']', source):
             emitted.setdefault(name, []).append(owner)
 
@@ -621,7 +623,7 @@ def _check_signal_handlers(ctx: ValidationContext, scene):
     for name, owners in emitted.items():
         if name not in handled:
             ctx.warn(owners[0], f'signal:emit("{name}") has no receiver in scene "{scene.name}". '
-                                f'Add on_signal_{name}(emitter, value), or remove the emit.')
+                                f'Add on_signal_{name}(emitter, value) or wait_signal("{name}"), or remove the emit.')
     for name, owners in handled.items():
         if name not in emitted:
             ctx.warn(owners[0], f'on_signal_{name} will never be called in scene "{scene.name}": '

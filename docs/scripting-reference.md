@@ -422,6 +422,11 @@ local b = actor:spawn("Bullet", vec2(116, 76), { speed = 8, team = "RED" })
 
 Une séquence est une fonction `on_sequence_<nom>`. Elle attend avec `wait(frames)` ou `wait_until(condition)`, et avance dans l'ordre de ses lignes.
 
+`wait_signal("porte_ouverte")` attend un signal nommé émis par `signal:emit("porte_ouverte")`.
+Le nom est une chaîne littérale en `snake_case`. Un signal émis pendant une image
+est livré à l'image suivante. Plusieurs séquences peuvent reprendre sur cette
+même livraison ; les signaux plus anciens ne sont pas conservés.
+
 - Elle s'arrête seule à la dernière ligne.
 - Ses variables locales survivent à une attente.
 - `wait_until` réévalue son expression à chaque frame.

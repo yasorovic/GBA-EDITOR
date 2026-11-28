@@ -1022,6 +1022,7 @@ class BuildWorker(EventEmitter, threading.Thread):
                         signals.extend(fn.name[len("on_signal_"):] for fn in ast.functions
                                        if fn.name.startswith("on_signal_"))
                         signals.extend(re.findall(r'signal\s*:\s*emit\s*\(\s*["\']([a-z][a-z0-9_]*)["\']', source))
+                        signals.extend(re.findall(r'wait_signal\s*\(\s*["\']([a-z][a-z0-9_]*)["\']', source))
                 except LuaParseError:  # tolerated: a syntax error is reported by the script validator
                     pass
 

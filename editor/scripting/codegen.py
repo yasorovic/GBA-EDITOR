@@ -29,7 +29,7 @@ from .parser import (
     ExprNumber, ExprBool, ExprNil, ExprString, ExprName, ExprUnsupported,
     ExprIndex, ExprIndexAt, ExprTable, ExprInvoke, ExprCall, ExprBinop, ExprUnop,
     array_dims, grid_dims, require_target, DATA_NS, data_grid_ref, data_table_ref,
-    assigned_names, sequence_name, signal_name, wait_call, WAIT_FN, WAIT_UNTIL_FN,
+    assigned_names, sequence_name, signal_name, wait_call, WAIT_FN, WAIT_UNTIL_FN, WAIT_SIGNAL_FN,
     local_names,
 )
 # Les volumes du modèle sont des POURCENTAGES ; chaque appel maxmod a sa
@@ -992,8 +992,10 @@ class CodeGen:
                 self._w(f"case {i}: {{")
             elif st.kind == WAIT_FN:
                 self._w(f"case {i}: {{   /* {WAIT_FN}({self._expr(st.arg)}) */")
-            else:
+            elif st.kind == WAIT_UNTIL_FN:
                 self._w(f"case {i}: {{   /* {WAIT_UNTIL_FN} */")
+            else:
+                self._w(f"case {i}: {{   /* {WAIT_SIGNAL_FN} */")
             self._indent += 1
             if st.kind == "body":
                 self._emit_block(st.stmts)
@@ -1001,8 +1003,11 @@ class CodeGen:
                 timer = self._state_ref(f"seq_{plan.name}_timer")
                 self._w(f"if (++{timer} < {self._expr(st.arg)}) break;")
                 self._w(f"{timer} = 0;")
-            else:
+            elif st.kind == WAIT_UNTIL_FN:
                 self._w(f"if (!({self._expr(st.arg)})) break;")
+            else:
+                ident = self.ctx.signal_ids.get(st.arg.value, -1) if isinstance(st.arg, ExprString) else -1
+                self._w(f"if (!signal_delivered({ident})) break;")
             if not st.loop_back:
                 self._w(f"{step_ref} = {suivant};{fin}")
             else:

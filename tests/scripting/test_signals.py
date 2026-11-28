@@ -60,6 +60,22 @@ def test_signal_handler_rejects_out_of_order_parameters():
     assert any("emitter, value" in error for error in errors)
 
 
+def test_sequence_waits_for_a_delivered_named_signal():
+    errors, code = _lua(
+        'function on_start()\n  sequence:start("open")\nend\n'
+        'function on_sequence_open()\n'
+        '  wait_signal("lever_pulled")\n'
+        '  self:hide()\nend\n')
+    assert errors == []
+    assert 'if (!signal_delivered(0)) break;' in code
+    assert 'seq_open_step = 2;' in code
+
+
+def test_sequence_signal_wait_requires_a_literal_name():
+    errors, _ = _lua('function on_sequence_open()\n wait_signal(name)\nend\n')
+    assert any('literal signal name' in error for error in errors)
+
+
 def test_area_scripts_do_not_receive_signals_in_this_tranche():
     errors, _code = _lua("function on_signal_lever_pulled()\nend\n", owner_kind="area")
 
@@ -129,11 +145,14 @@ def test_runtime_delivers_the_next_frame_and_bounds_its_queue(tmp_path):
         "    assert(signal_emit(3, &live, 7));",
         "    assert(!signal_next(&id, &emitter, &value));",
         "    signal_begin_frame();",
+        "    assert(signal_delivered(3));",
         "    assert(signal_next(&id, &emitter, &value));",
+        "    assert(signal_delivered(3));",
         "    assert(id == 3 && emitter == &live && value == 7);",
         "    assert(!signal_next(&id, &emitter, &value));",
         "    assert(signal_emit(4, &dead, 9));",
         "    signal_begin_frame();",
+        "    assert(!signal_delivered(3) && signal_delivered(4));",
         "    assert(signal_next(&id, &emitter, &value));",
         "    assert(id == 4 && emitter == 0 && value == 9);",
         "    signal_reset();",
