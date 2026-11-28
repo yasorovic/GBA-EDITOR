@@ -2022,9 +2022,6 @@ class Checker:
         if check_event_names and fn.name in EVENT_REGISTRY:
             self._check_event_params(fn)
         if signal is not None:
-            if self.ctx.owner_kind in ("area", "camera"):
-                self.errors.append(CheckError(
-                    "error", f"`{fn.name}`: signals are received by actor, prefab and scene scripts in this first tranche."))
             if not re.fullmatch(r"[a-z][a-z0-9_]*", signal):
                 self.errors.append(CheckError(
                     "error", f"`{fn.name}`: a signal name uses lowercase letters, digits and underscores."))
@@ -2247,7 +2244,7 @@ class Checker:
                 continue
             kind, arg = w
             n_args = len(stmt.call.args)
-            if n_args != 1:
+            if kind != WAIT_SIGNAL_FN and n_args != 1:
                 self.errors.append(CheckError(
                     "error",
                     f"{kind}() expects exactly one argument, {n_args} given : a duration in "
@@ -2261,8 +2258,23 @@ class Checker:
                         f"number : {WAIT_FN}(30). To wait on something other than a "
                         f"duration, use {WAIT_UNTIL_FN}(condition)."))
             elif kind == WAIT_SIGNAL_FN:
+                if not 1 <= n_args <= 3:
+                    self.errors.append(CheckError("error", "wait_signal() expects a name, then optional value and emitter variables."))
                 if not isinstance(arg, ExprString) or not re.fullmatch(r"[a-z][a-z0-9_]*", arg.value):
                     self.errors.append(CheckError("error", "wait_signal() expects a literal signal name in snake_case."))
+                declared = set()
+                for previous in fn.body:
+                    if previous is stmt:
+                        break
+                    if isinstance(previous, StmtLocalAssign):
+                        declared.add(previous.name)
+                for target in stmt.call.args[1:]:
+                    if not isinstance(target, ExprName) or target.name not in declared:
+                        self.errors.append(CheckError("error", "wait_signal() outputs must be local variables declared earlier in this sequence."))
+                if (n_args == 3 and isinstance(stmt.call.args[1], ExprName)
+                        and isinstance(stmt.call.args[2], ExprName)
+                        and stmt.call.args[1].name == stmt.call.args[2].name):
+                    self.errors.append(CheckError("error", "wait_signal() value and emitter need distinct variables."))
             elif self._condition_is_frozen(arg):
                 self.errors.append(CheckError(
                     "error",
@@ -2343,6 +2355,8 @@ class Checker:
                 for arg in s.call.args:
                     self._check_expr(arg)
                     self._check_condition(arg)
+                if wait_call(s)[0] == WAIT_SIGNAL_FN and len(s.call.args) > 2 and isinstance(s.call.args[2], ExprName):
+                    self._ref_types[s.call.args[2].name] = REF_ACTOR
                 return
             # Un appel isolé valide aussi ses arguments et son récepteur.
             self._mark_spawn_stmt(s.call)

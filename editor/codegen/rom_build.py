@@ -1038,6 +1038,11 @@ class BuildWorker(EventEmitter, threading.Thread):
             # Les scripts d'Area : la clé est le préfixe de leurs points d'entrée (`<Scène>_<Area>_area`).
             for _rank, area, area_sp in scripted_areas(p, scene):
                 _collect_events(area_hook_prefix(scene, area), area_sp, scene.name)
+            from codegen.runtime_codegen.gen_camera import camera_sym
+            for cam in scene.cameras:
+                if getattr(cam, "script", ""):
+                    _collect_events(camera_sym(scene.name, cam.name) + "_camera",
+                                    p.script_path(cam.script), scene.name)
 
         # Prefabs poolés : les fonctions émises sont PER-SCÈNE (`<Scène>_<Prefab>`),
         # donc les events se collectent sous cette même clé,

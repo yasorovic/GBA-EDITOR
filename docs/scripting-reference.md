@@ -426,6 +426,13 @@ Une séquence est une fonction `on_sequence_<nom>`. Elle attend avec `wait(frame
 Le nom est une chaîne littérale en `snake_case`. Un signal émis pendant une image
 est livré à l'image suivante. Plusieurs séquences peuvent reprendre sur cette
 même livraison ; les signaux plus anciens ne sont pas conservés.
+Pour conserver la charge utile, déclarez des variables locales avant l'attente :
+`wait_signal("porte_ouverte", valeur, emetteur)`. Les sorties sont facultatives,
+mais l'émetteur vient après la valeur. Si plusieurs signaux de ce nom arrivent
+pendant la même image, le premier fait foi. Un émetteur invalide devient `nil`.
+Les scripts d'Area reçoivent les signaux lorsque l'Area est active ; une caméra
+les reçoit lorsqu'elle est la caméra active. Leurs handlers s'écrivent aussi
+`on_signal_<nom>(emitter, value)`.
 
 - Elle s'arrête seule à la dernière ligne.
 - Ses variables locales survivent à une attente.

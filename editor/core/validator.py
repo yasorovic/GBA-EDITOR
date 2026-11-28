@@ -617,6 +617,13 @@ def _check_signal_handlers(ctx: ValidationContext, scene):
         script = prefab.get_component("script")
         if script and script.active:
             collect(prefab, ctx.project.script_path(script.script))
+    for area in scene.areas:
+        script = area.get_component("script")
+        if script and script.active:
+            collect(area, ctx.project.script_path(script.script))
+    for camera in scene.cameras:
+        if getattr(camera, "script", ""):
+            collect(camera, ctx.project.script_path(camera.script))
     for path in lua_scripts.library_paths(ctx.project).values():
         collect(None, path)
 

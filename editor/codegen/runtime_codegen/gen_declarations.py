@@ -5,6 +5,8 @@ from __future__ import annotations
 from codegen.c_names import sym as c_sym, scene_actor_sym
 from codegen.runtime_codegen.gen_scene_query import actor_script, ui_image_sprites
 from codegen.runtime_codegen.physics.areas import area_extern_lines
+from codegen.runtime_codegen.physics.areas import scripted_areas, area_hook_prefix
+from codegen.runtime_codegen.gen_camera import camera_sym
 from codegen.runtime_codegen.grids import project_has_ram_grid
 from scripting.api import AREA_EVENTS
 
@@ -117,5 +119,11 @@ def extern_lines(p, all_scene_data: list[dict], scene_pis: list, actor_defined_e
             if _signals(f"{sc_sym}_scene"):
                 L.append(f"extern void {sc_sym}_scene_on_signal(int,Actor*,int);")
         L += area_extern_lines(p, sc)
+        for _rank, area, _sp in scripted_areas(p, sc):
+            if _signals(area_hook_prefix(sc, area)):
+                L.append(f"extern void {area_hook_prefix(sc, area)}_on_signal(int,Actor*,int);")
+        for cam in sc.cameras:
+            if getattr(cam, "script", "") and _signals(camera_sym(sc.name, cam.name) + "_camera"):
+                L.append(f"extern void {camera_sym(sc.name, cam.name)}_camera_on_signal(int,Actor*,int);")
     L.append("")
     return L

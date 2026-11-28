@@ -143,6 +143,7 @@ class _Step:
     kind:  str          # "body" | WAIT_FN | WAIT_UNTIL_FN
     stmts: list = field(default_factory=list)   # kind == "body"
     arg:   Any = None                            # l'attente : durée ou condition
+    targets: list = field(default_factory=list)  # sorties de wait_signal
     # Dernière tranche du corps d'une boucle bornée : au lieu
     # de passer à la tranche suivante, on incrémente le compteur et on REVIENT
     # en arrière tant qu'il reste des tours. Porté par la tranche plutôt que
@@ -729,7 +730,8 @@ class CodeGen:
             w = wait_call(stmt)
             if w is not None:
                 flush()
-                steps.append(_Step(w[0], arg=w[1]))
+                targets = stmt.call.args[1:] if w[0] == WAIT_SIGNAL_FN else []
+                steps.append(_Step(w[0], arg=w[1], targets=targets))
                 continue
             if isinstance(stmt, StmtForNum) and self._block_has_wait(stmt.body):
                 # Le compteur (et la borne, si elle n'est pas écrite en clair)
@@ -815,8 +817,21 @@ class CodeGen:
             for f in loop_fields:
                 if f not in lifted:
                     lifted.append(f)
+            signal_actors = set()
+            for step in steps:
+                if step.kind != WAIT_SIGNAL_FN:
+                    continue
+                for index, target in enumerate(step.targets):
+                    if isinstance(target, ExprName):
+                        if target.name not in lifted:
+                            lifted.append(target.name)
+                        if index == 1:
+                            signal_actors.add(target.name)
 
             types, actors = self._lifted_types(fn, lifted)
+            actors.update(signal_actors)
+            for actor_target in signal_actors:
+                types[actor_target] = "int"
             plan = _SequencePlan(
                 name=name, steps=steps, lifted=lifted,
                 timer=any(st.kind == WAIT_FN for st in steps),
@@ -975,6 +990,9 @@ class CodeGen:
         # lecture, le temps de cette séquence.
         held = set(self._held_refs)
         self._held_refs |= plan.lifted_actors
+        ref_types = dict(self._ref_types)
+        for actor_target in plan.lifted_actors:
+            self._ref_types[actor_target] = REF_ACTOR
         self._w(f"/* Sequence \"{plan.name}\" : one slice per wait, in source order.")
         if plan.lifted:
             self._w(f"   Survive the wait: {', '.join(plan.lifted)}. */")
@@ -1007,7 +1025,15 @@ class CodeGen:
                 self._w(f"if (!({self._expr(st.arg)})) break;")
             else:
                 ident = self.ctx.signal_ids.get(st.arg.value, -1) if isinstance(st.arg, ExprString) else -1
-                self._w(f"if (!signal_delivered({ident})) break;")
+                if st.targets:
+                    self._w("int _signal_value = 0; Actor* _signal_emitter = 0;")
+                    self._w(f"if (!signal_payload({ident}, &_signal_value, &_signal_emitter)) break;")
+                    if isinstance(st.targets[0], ExprName):
+                        self._w(f"{self._name_storage(st.targets[0].name)} = _signal_value;")
+                    if len(st.targets) > 1 and isinstance(st.targets[1], ExprName):
+                        self._w(f"{self._name_storage(st.targets[1].name)} = actor_ref_make(_signal_emitter);")
+                else:
+                    self._w(f"if (!signal_delivered({ident})) break;")
             if not st.loop_back:
                 self._w(f"{step_ref} = {suivant};{fin}")
             else:
@@ -1044,6 +1070,7 @@ class CodeGen:
         self._w("")
         self._local_state = {}
         self._held_refs = held
+        self._ref_types.clear(); self._ref_types.update(ref_types)
 
     def _emit_sequence_pump(self):
         """Les séquences avancent à la FIN de `on_update`, dans l'ordre de
@@ -1685,10 +1712,11 @@ class CodeGen:
     def _emit_function(self, fn: LuaFunction):
         signal = signal_name(fn.name)
         if signal is not None:
+            owner = self.ctx.owner_kind if self.ctx.owner_kind in ("area", "camera") else "scene"
             if self.ctx.has_self:
                 sig = f"static void {self.ctx.actor_sym}_{fn.name}(Actor* self, Actor* emitter, int value)"
             else:
-                sig = f"static void {self.ctx.actor_sym}_scene_{fn.name}(Actor* emitter, int value)"
+                sig = f"static void {self.ctx.actor_sym}_{owner}_{fn.name}(Actor* emitter, int value)"
             self._w(sig + " {")
             self._indent += 1
             if "emitter" in fn.params:
@@ -1762,14 +1790,15 @@ class CodeGen:
         if self.ctx.has_self:
             sig = f"void {self.ctx.actor_sym}_on_signal(Actor* self, int signal, Actor* emitter, int value)"
         else:
-            sig = f"void {self.ctx.actor_sym}_scene_on_signal(int signal, Actor* emitter, int value)"
+            owner = self.ctx.owner_kind if self.ctx.owner_kind in ("area", "camera") else "scene"
+            sig = f"void {self.ctx.actor_sym}_{owner}_on_signal(int signal, Actor* emitter, int value)"
         self._w(sig + " {")
         self._indent += 1
         self._w("switch(signal) {")
         self._indent += 1
         for name, fn in handlers:
             target = (f"{self.ctx.actor_sym}_{fn.name}" if self.ctx.has_self
-                      else f"{self.ctx.actor_sym}_scene_{fn.name}")
+                      else f"{self.ctx.actor_sym}_{owner}_{fn.name}")
             args = "self, emitter, value" if self.ctx.has_self else "emitter, value"
             self._w(f"case {self.ctx.signal_ids[name]}: {target}({args}); break;")
         self._w("default: break;")

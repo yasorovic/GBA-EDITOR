@@ -9,7 +9,7 @@ from codegen.iwram_plan import TICK_PHASES
 from codegen.oam_alloc import scene_oam_layout
 from codegen.runtime_codegen import shared_pool_gen
 from codegen.runtime_codegen.physics.blocks import block_tick_lines
-from codegen.runtime_codegen.gen_camera import camera_follow_lines
+from codegen.runtime_codegen.gen_camera import camera_follow_lines, camera_sym, scene_cameras_indexed
 from codegen.runtime_codegen.gen_actor_hierarchy import link_depth
 from codegen.runtime_codegen.gen_pool import dispatch_sym
 from codegen.runtime_codegen.gen_scene_query import (
@@ -18,7 +18,7 @@ from codegen.runtime_codegen.gen_scene_query import (
 from codegen.runtime_codegen.gen_sprite import anim_oam_pass_lines, resolve_initial_appearance
 from codegen.runtime_codegen.interact_gen import interact_tick_lines
 from codegen.runtime_codegen.model_desc import hook_pass_lines, model_desc_lines, sfx_input_pass_lines
-from codegen.runtime_codegen.physics.areas import area_contact_lines, area_parent_lines, area_update_lines
+from codegen.runtime_codegen.physics.areas import area_contact_lines, area_parent_lines, area_update_lines, scripted_areas, area_hook_prefix
 from codegen.runtime_codegen.physics.audio_emitters import emitter_tick_lines
 from codegen.runtime_codegen.physics.contacts import contact_tick_lines
 from codegen.runtime_codegen.physics.body import project_has_one_way, project_sets_gravity
@@ -94,6 +94,15 @@ def gen_scene_tick(
                   "        }"]
         if scene_signal:
             L.append(f"        {sym}_scene_on_signal(_sig_id, _sig_emitter, _sig_value);")
+        for i, area, _sp in scripted_areas(p, scene):
+            prefix = area_hook_prefix(scene, area)
+            if _def(prefix, "__signal__"):
+                L.append(f"        if(g_areas[{i}].active && !g_areas[{i}].held) {prefix}_on_signal(_sig_id, _sig_emitter, _sig_value);")
+        for i, owner_scene, cam in scene_cameras_indexed(p):
+            if owner_scene is scene and getattr(cam, "script", ""):
+                prefix = camera_sym(scene.name, cam.name) + "_camera"
+                if _def(prefix, "__signal__"):
+                    L.append(f"        if(g_cam_active == {i}) {prefix}_on_signal(_sig_id, _sig_emitter, _sig_value);")
         L.append("    }")
 
     # Le code Lua de chaque posé : celui de son modèle pour une instance liée (`_dsym`), None sans script.
