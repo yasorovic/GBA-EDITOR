@@ -428,7 +428,8 @@ est livré à l'image suivante. Plusieurs séquences peuvent reprendre sur cette
 même livraison ; les signaux plus anciens ne sont pas conservés.
 Pour conserver la charge utile, déclarez des variables locales avant l'attente :
 `wait_signal("porte_ouverte", valeur, emetteur)`. Les sorties sont facultatives,
-mais l'émetteur vient après la valeur. Si plusieurs signaux de ce nom arrivent
+mais l'émetteur vient après la valeur. Initialisez `valeur` avec un entier
+(par exemple `local valeur = 0`) et `emetteur` avec `nil`. Si plusieurs signaux de ce nom arrivent
 pendant la même image, le premier fait foi. Un émetteur invalide devient `nil`.
 Les scripts d'Area reçoivent les signaux lorsque l'Area est active ; une caméra
 les reçoit lorsqu'elle est la caméra active. Leurs handlers s'écrivent aussi

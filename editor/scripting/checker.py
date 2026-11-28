@@ -2231,14 +2231,17 @@ class Checker:
         l'appel (un argument, du bon genre), et la question de fond : cette
         condition peut-elle seulement devenir vraie un jour ?"""
         # Les attentes des boucles bornées sont validées comme celles du premier niveau.
-        def _waits(stmts):
+        def _waits(stmts, declared=None):
+            declared = dict(declared or {})
             for st in stmts:
+                if isinstance(st, StmtLocalAssign):
+                    declared[st.name] = st.value
                 if wait_call(st) is not None:
-                    yield st
+                    yield st, declared.copy()
                 elif isinstance(st, StmtForNum):
-                    yield from _waits(st.body)
+                    yield from _waits(st.body, declared)
 
-        for stmt in _waits(fn.body):
+        for stmt, declared in _waits(fn.body):
             w = wait_call(stmt)
             if w is None:
                 continue
@@ -2262,15 +2265,14 @@ class Checker:
                     self.errors.append(CheckError("error", "wait_signal() expects a name, then optional value and emitter variables."))
                 if not isinstance(arg, ExprString) or not re.fullmatch(r"[a-z][a-z0-9_]*", arg.value):
                     self.errors.append(CheckError("error", "wait_signal() expects a literal signal name in snake_case."))
-                declared = set()
-                for previous in fn.body:
-                    if previous is stmt:
-                        break
-                    if isinstance(previous, StmtLocalAssign):
-                        declared.add(previous.name)
-                for target in stmt.call.args[1:]:
+                for index, target in enumerate(stmt.call.args[1:]):
                     if not isinstance(target, ExprName) or target.name not in declared:
                         self.errors.append(CheckError("error", "wait_signal() outputs must be local variables declared earlier in this sequence."))
+                    elif (index == 0 and declared[target.name] is not None
+                          and not isinstance(declared[target.name], ExprNumber)):
+                        self.errors.append(CheckError("error", "wait_signal() value output must be an integer local (for example `local value = 0`)."))
+                    elif index == 1 and declared[target.name] is not None and not isinstance(declared[target.name], ExprNil):
+                        self.errors.append(CheckError("error", "wait_signal() emitter output must be an actor local initialized to nil."))
                 if (n_args == 3 and isinstance(stmt.call.args[1], ExprName)
                         and isinstance(stmt.call.args[2], ExprName)
                         and stmt.call.args[1].name == stmt.call.args[2].name):

@@ -140,7 +140,7 @@ def export_setter_c_type(export_type: str) -> str:
 @dataclass
 class _Step:
     """Une tranche de séquence : soit du code, soit une attente."""
-    kind:  str          # "body" | WAIT_FN | WAIT_UNTIL_FN
+    kind:  str          # "body" | WAIT_FN | WAIT_UNTIL_FN | WAIT_SIGNAL_FN
     stmts: list = field(default_factory=list)   # kind == "body"
     arg:   Any = None                            # l'attente : durée ou condition
     targets: list = field(default_factory=list)  # sorties de wait_signal

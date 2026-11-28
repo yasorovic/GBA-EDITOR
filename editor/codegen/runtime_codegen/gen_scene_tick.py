@@ -85,24 +85,24 @@ def gen_scene_tick(
         for actor, _sprite in scene_actors)
     scene_signal = _def(f"{sym}_scene", "__signal__")
     if signal_names:
-        L += ["    signal_begin_frame();", "    int _sig_id, _sig_value; Actor* _sig_emitter;",
-              "    while(signal_next(&_sig_id, &_sig_emitter, &_sig_value)) {"]
+        L += ["    signal_begin_frame();", "    int _sig_id, _sig_value;",
+              "    while(signal_next(&_sig_id, &_sig_value)) {"]
         if any_actor_signal:
             L += ["        SLOT_EACH(_k){", "            Actor* _a=&g_actors[_k];",
                   f"            const ModelDesc* _d=&{model_desc_sym(scene)}[_a->type_id];",
-                  "            if(_d->on_signal) _d->on_signal(_a, _sig_id, _sig_emitter, _sig_value);",
+                  "            if(_d->on_signal) _d->on_signal(_a, _sig_id, signal_current_emitter(), _sig_value);",
                   "        }"]
         if scene_signal:
-            L.append(f"        {sym}_scene_on_signal(_sig_id, _sig_emitter, _sig_value);")
+            L.append(f"        {sym}_scene_on_signal(_sig_id, signal_current_emitter(), _sig_value);")
         for i, area, _sp in scripted_areas(p, scene):
             prefix = area_hook_prefix(scene, area)
             if _def(prefix, "__signal__"):
-                L.append(f"        if(g_areas[{i}].active && !g_areas[{i}].held) {prefix}_on_signal(_sig_id, _sig_emitter, _sig_value);")
+                L.append(f"        if(g_areas[{i}].active && !g_areas[{i}].held) {prefix}_on_signal(_sig_id, signal_current_emitter(), _sig_value);")
         for i, owner_scene, cam in scene_cameras_indexed(p):
             if owner_scene is scene and getattr(cam, "script", ""):
                 prefix = camera_sym(scene.name, cam.name) + "_camera"
                 if _def(prefix, "__signal__"):
-                    L.append(f"        if(g_cam_active == {i}) {prefix}_on_signal(_sig_id, _sig_emitter, _sig_value);")
+                    L.append(f"        if(g_cam_active == {i}) {prefix}_on_signal(_sig_id, signal_current_emitter(), _sig_value);")
         L.append("    }")
 
     # Le code Lua de chaque posé : celui de son modèle pour une instance liée (`_dsym`), None sans script.

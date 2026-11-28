@@ -97,6 +97,16 @@ def test_sequence_captures_signal_value_and_safe_emitter():
 def test_sequence_rejects_invalid_payload_targets():
     errors, _ = _lua('function on_sequence_open()\n wait_signal("lever_pulled", 2)\nend\n')
     assert any('outputs must be local variables' in error for error in errors)
+    errors, _ = _lua('function on_sequence_open()\n local value = vec2(0, 0)\n'
+                     ' wait_signal("lever_pulled", value)\nend\n')
+    assert any('integer local' in error for error in errors)
+    errors, _ = _lua('function on_sequence_open()\n local value = 0\n'
+                     ' local source = vec2(0, 0)\n'
+                     ' wait_signal("lever_pulled", value, source)\nend\n')
+    assert any('initialized to nil' in error for error in errors)
+    errors, _ = _lua('function on_sequence_open()\n for i = 1, 2 do\n'
+                     '  wait_signal("lever_pulled", value)\n end\n local value = 0\nend\n')
+    assert any('declared earlier' in error for error in errors)
 
 
 def test_emitted_sequence_keeps_signal_payload_across_frames(tmp_path):
@@ -138,9 +148,9 @@ def test_emitted_sequence_keeps_signal_payload_across_frames(tmp_path):
         "  assert(Door_seq_open_step == 0);",
         "  assert(!signal_delivered(1));",
         "  signal_begin_frame();",
-        "  int signal_id, signal_value; Actor* signal_emitter;",
-        "  assert(signal_next(&signal_id, &signal_emitter, &signal_value));",
-        "  assert(signal_id == 1 && signal_emitter == &actor && signal_value == 0);",
+        "  int signal_id, signal_value;",
+        "  assert(signal_next(&signal_id, &signal_value));",
+        "  assert(signal_id == 1 && signal_current_emitter() == &actor && signal_value == 0);",
         "  return 0;",
         "}",
     ])
@@ -202,6 +212,7 @@ def test_scene_routes_signals_to_active_area_and_camera(tmp_path):
     camera_index = next(i for i, s, c in scene_cameras_indexed(project) if s is scene and c.name == "View")
     assert f"if(g_areas[0].active && !g_areas[0].held) {area_sym}_on_signal(" in tick
     assert f"if(g_cam_active == {camera_index}) {camera_prefix}_on_signal(" in tick
+    assert tick.count("signal_current_emitter()") == 2
     declarations = "\n".join(extern_lines(
         project, [{"scene": scene, "scene_actors": []}], [[]], events))
     assert f"extern void {area_sym}_on_signal(int,Actor*,int);" in declarations
@@ -278,38 +289,38 @@ def test_runtime_delivers_the_next_frame_and_bounds_its_queue(tmp_path):
         "    signal_reset();",
         "    assert(signal_emit(3, &live, 7));",
         "    assert(signal_emit(3, &dead, 11));",
-        "    assert(!signal_next(&id, &emitter, &value));",
+        "    assert(!signal_next(&id, &value));",
         "    signal_begin_frame();",
         "    assert(signal_delivered(3));",
         "    int payload = 0; Actor* source = 0;",
         "    assert(signal_payload(3, &payload, &source));",
         "    assert(payload == 7 && source == &live);",
-        "    assert(signal_next(&id, &emitter, &value));",
+        "    assert(signal_next(&id, &value)); emitter = signal_current_emitter();",
         "    assert(signal_delivered(3));",
         "    assert(id == 3 && emitter == &live && value == 7);",
-        "    assert(signal_next(&id, &emitter, &value));",
+        "    assert(signal_next(&id, &value)); emitter = signal_current_emitter();",
         "    assert(id == 3 && emitter == 0 && value == 11);",
         "    assert(signal_payload(3, &payload, &source));",
         "    assert(payload == 7 && source == &live);",
-        "    assert(!signal_next(&id, &emitter, &value));",
+        "    assert(!signal_next(&id, &value));",
         "    assert(signal_emit(4, &dead, 9));",
         "    signal_begin_frame();",
         "    assert(!signal_delivered(3) && signal_delivered(4));",
         "    assert(signal_payload(4, &payload, &source));",
         "    assert(payload == 9 && source == 0);",
-        "    assert(signal_next(&id, &emitter, &value));",
+        "    assert(signal_next(&id, &value)); emitter = signal_current_emitter();",
         "    assert(id == 4 && emitter == 0 && value == 9);",
         "    assert(signal_emit(5, &live, 12));",
         "    live.gen++;",
         "    signal_begin_frame();",
         "    assert(signal_payload(5, &payload, &source) && payload == 12 && source == 0);",
-        "    assert(signal_next(&id, &emitter, &value) && emitter == 0);",
+        "    assert(signal_next(&id, &value) && signal_current_emitter() == 0);",
         "    signal_reset();",
         "    for(int n = 0; n < SIGNAL_CAPACITY; n++) assert(signal_emit(n, 0, n));",
         "    assert(!signal_emit(99, 0, 0));",
         "    signal_reset();",
         "    signal_begin_frame();",
-        "    assert(!signal_next(&id, &emitter, &value));",
+        "    assert(!signal_next(&id, &value));",
         "    return 0;",
         "}",
     ])
@@ -344,20 +355,22 @@ def test_signal_dispatch_reaches_each_instance_of_a_prefab(tmp_path):
         "typedef struct { void (*on_signal)(Actor*, int, Actor*, int); } ModelDesc;",
         *signal_runtime_lines(),
         "static Actor g_actors[2] = {{1, 1}, {1, 1}};",
-        "static int received[2];",
+        "static int received[2]; static int second_saw_nil;",
         "static void prefab_on_signal(Actor* self, int id, Actor* emitter, int value) {",
-        "    (void)id; (void)emitter; (void)value; received[self - g_actors]++;",
+        "    (void)id; (void)value; received[self - g_actors]++;",
+        "    if(self == &g_actors[0]) { self->alive = 0; self->gen++; self->alive = 1; }",
+        "    else second_saw_nil = (emitter == 0);",
         "}",
         "static const ModelDesc g_model_desc[2] = {{0}, {prefab_on_signal}};",
         "#define SLOT_EACH(k) for(int k = 0; k < 2; k++) if(g_actors[k].alive)",
         "static void scene_deliver_signals(void) {",
-        "    int _sig_id, _sig_value; Actor* _sig_emitter;",
+        "    int _sig_id, _sig_value;",
         "    signal_begin_frame();",
-        "    while(signal_next(&_sig_id, &_sig_emitter, &_sig_value)) {",
+        "    while(signal_next(&_sig_id, &_sig_value)) {",
         "        SLOT_EACH(_k){",
         "            Actor* _a=&g_actors[_k];",
         "            const ModelDesc* _d=&g_model_desc[_a->type_id];",
-        "            if(_d->on_signal) _d->on_signal(_a, _sig_id, _sig_emitter, _sig_value);",
+        "            if(_d->on_signal) _d->on_signal(_a, _sig_id, signal_current_emitter(), _sig_value);",
         "        }",
         "    }",
         "}",
@@ -366,6 +379,7 @@ def test_signal_dispatch_reaches_each_instance_of_a_prefab(tmp_path):
         "    assert(signal_emit(3, &g_actors[0], 7));",
         "    scene_deliver_signals();",
         "    assert(received[0] == 1 && received[1] == 1);",
+        "    assert(second_saw_nil);",
         "    return 0;",
         "}",
     ])
