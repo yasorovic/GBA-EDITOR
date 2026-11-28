@@ -9,7 +9,7 @@ import pytest
 from native_toolchain import compilateur_hote, environnement
 
 
-def _lua(source: str, *, owner_kind: str = "actor"):
+def _lua(source: str, *, owner_kind: str = "actor", signal_ids=None):
     from scripting.parser import parse
     from scripting.checker import BuildContext, check
     from scripting.codegen import CodegenContext, generate
@@ -21,7 +21,7 @@ def _lua(source: str, *, owner_kind: str = "actor"):
     code, _, _ = generate(script, CodegenContext(
         actor_name="Door", actor_sym="Door", anim_names=["idle"],
         sfx_names=[], music_names=[], global_names=set(), const_names=set(),
-        all_actor_syms=["Door"], signal_ids={"lever_pulled": 0}, owner_kind=owner_kind,
+        all_actor_syms=["Door"], signal_ids=signal_ids or {"lever_pulled": 0}, owner_kind=owner_kind,
     ))
     return [error.message for error in errors if error.level == "error"], code
 
@@ -71,6 +71,16 @@ def test_sequence_waits_for_a_delivered_named_signal():
     assert 'seq_open_step = 2;' in code
 
 
+def test_sequence_finishes_with_a_signal_only_when_listened_to():
+    source = 'function on_sequence_open()\n wait(1)\nend\n'
+    errors, code = _lua(source, signal_ids={"sequence_open_finished": 4})
+    assert errors == []
+    assert 'seq_open_step = signal_emit(4, self, 0) ? 0 : -1;' in code
+    assert 'case -1: if (signal_emit(4, self, 0)) Door_seq_open_step = 0; break;' in code
+    _, code_without_listener = _lua(source)
+    assert 'signal_emit(4, self, 0)' not in code_without_listener
+
+
 def test_sequence_captures_signal_value_and_safe_emitter():
     errors, code = _lua(
         'function on_sequence_open()\n'
@@ -104,7 +114,7 @@ def test_emitted_sequence_keeps_signal_payload_across_frames(tmp_path):
     code, _, _ = generate(script, CodegenContext(
         actor_name="Door", actor_sym="Door", anim_names=["idle"],
         sfx_names=[], music_names=[], global_names={"result"}, const_names=set(),
-        all_actor_syms=["Door"], signal_ids={"lever_pulled": 0}))
+        all_actor_syms=["Door"], signal_ids={"lever_pulled": 0, "sequence_open_finished": 1}))
     start = code.index("/* Sequence state")
     end = code.index("}", code.index("void Door_on_update(Actor* self) {")) + 1
     probe = "\n".join([
@@ -119,8 +129,18 @@ def test_emitted_sequence_keeps_signal_payload_across_frames(tmp_path):
         "  assert(signal_emit(0, &actor, 23));",
         "  signal_begin_frame(); Door_on_update(&actor);",
         "  assert(result == 0);",
-        "  signal_begin_frame(); Door_on_update(&actor);",
+        "  signal_begin_frame();",
+        "  for(int i=0;i<SIGNAL_CAPACITY;i++) assert(signal_emit(77, 0, 0));",
+        "  Door_on_update(&actor);",
         "  assert(result == 23);",
+        "  assert(Door_seq_open_step == -1);",
+        "  signal_begin_frame(); Door_on_update(&actor);",
+        "  assert(Door_seq_open_step == 0);",
+        "  assert(!signal_delivered(1));",
+        "  signal_begin_frame();",
+        "  int signal_id, signal_value; Actor* signal_emitter;",
+        "  assert(signal_next(&signal_id, &signal_emitter, &signal_value));",
+        "  assert(signal_id == 1 && signal_emitter == &actor && signal_value == 0);",
         "  return 0;",
         "}",
     ])
@@ -226,6 +246,14 @@ def test_validator_warns_when_a_signal_has_only_one_end(tmp_path):
     script_path.write_text(
         'function on_update()\n  signal:emit("open")\nend\n'
         'function on_signal_open(emitter, value)\nend\n', encoding="utf-8")
+    assert messages() == []
+
+    script_path.write_text(
+        'function on_sequence_open()\n wait(1)\nend\n'
+        'function on_signal_sequence_open_finished(emitter, value)\nend\n', encoding="utf-8")
+    assert messages() == []
+
+    script_path.write_text('function on_sequence_open()\n wait(1)\nend\n', encoding="utf-8")
     assert messages() == []
 
 

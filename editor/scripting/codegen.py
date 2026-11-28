@@ -1002,7 +1002,11 @@ class CodeGen:
         self._indent += 1
         mark = self._open_state_scope()
         step_ref = self._state_ref(f"seq_{plan.name}_step")
+        finish_id = self.ctx.signal_ids.get(f"sequence_{plan.name}_finished")
+        finish_emitter = "self" if self.ctx.has_self else "0"
         self._w(f"switch ({step_ref}) {{")
+        if finish_id is not None:
+            self._w(f"case -1: if (signal_emit({finish_id}, {finish_emitter}, 0)) {step_ref} = 0; break;")
         for i, st in enumerate(plan.steps, start=1):
             suivant = i + 1 if i < len(plan.steps) else 0
             fin = "   /* last slice: the sequence stops */" if suivant == 0 else ""
@@ -1035,7 +1039,10 @@ class CodeGen:
                 else:
                     self._w(f"if (!signal_delivered({ident})) break;")
             if not st.loop_back:
-                self._w(f"{step_ref} = {suivant};{fin}")
+                if suivant == 0 and finish_id is not None:
+                    self._w(f"{step_ref} = signal_emit({finish_id}, {finish_emitter}, 0) ? 0 : -1;{fin}")
+                else:
+                    self._w(f"{step_ref} = {suivant};{fin}")
             else:
                 # Refermeture des boucles bornées qui finissent sur cette
                 # tranche : on incrémente le compteur puis on
@@ -1057,7 +1064,10 @@ class CodeGen:
                             f"{step_ref} = {lb.back}; }} else {{")
                     self._indent += 1
                     depth += 1
-                self._w(f"{step_ref} = {suivant};{fin}")
+                if suivant == 0 and finish_id is not None:
+                    self._w(f"{step_ref} = signal_emit({finish_id}, {finish_emitter}, 0) ? 0 : -1;{fin}")
+                else:
+                    self._w(f"{step_ref} = {suivant};{fin}")
                 for _ in range(depth):
                     self._indent -= 1
                     self._w("}")

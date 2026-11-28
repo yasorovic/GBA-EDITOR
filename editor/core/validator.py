@@ -583,10 +583,11 @@ def _check_signal_handlers(ctx: ValidationContext, scene):
     from codegen.oam_alloc import scene_has_model
     from core import lua_scripts
     from core.models.components import ScriptComponent
-    from scripting.parser import signal_name
+    from scripting.parser import signal_name, sequence_name
 
     emitted: dict[str, list] = {}
     handled: dict[str, list] = {}
+    automatic: set[str] = set()
 
     def collect(owner, path):
         if not path or path.suffix.lower() != ".lua":
@@ -599,6 +600,10 @@ def _check_signal_handlers(ctx: ValidationContext, scene):
         for function in functions:
             if name := signal_name(function):
                 handled.setdefault(name, []).append(owner)
+            if name := sequence_name(function):
+                finish = f"sequence_{name}_finished"
+                emitted.setdefault(finish, []).append(owner)
+                automatic.add(finish)
         for name in re.findall(r'wait_signal\s*\(\s*["\']([a-z][a-z0-9_]*)["\']', source):
             handled.setdefault(name, []).append(owner)
         for name in re.findall(r'signal\s*:\s*emit\s*\(\s*["\']([a-z][a-z0-9_]*)["\']', source):
@@ -628,7 +633,7 @@ def _check_signal_handlers(ctx: ValidationContext, scene):
         collect(None, path)
 
     for name, owners in emitted.items():
-        if name not in handled:
+        if name not in handled and name not in automatic:
             ctx.warn(owners[0], f'signal:emit("{name}") has no receiver in scene "{scene.name}". '
                                 f'Add on_signal_{name}(emitter, value) or wait_signal("{name}"), or remove the emit.')
     for name, owners in handled.items():

@@ -435,6 +435,11 @@ les reçoit lorsqu'elle est la caméra active. Leurs handlers s'écrivent aussi
 `on_signal_<nom>(emitter, value)`.
 
 - Elle s'arrête seule à la dernière ligne.
+- À sa fin naturelle, elle émet `sequence_<nom>_finished` si ce nom est référencé
+  dans la scène. L'émetteur est l'acteur propriétaire, ou `nil` pour une scène,
+  une Area ou une caméra ; la valeur est `0`. `sequence:stop` ne l'émet pas.
+  Le signal arrive à l'image suivante. Si la file est pleine, la séquence
+  attend une place avant de se déclarer terminée.
 - Ses variables locales survivent à une attente.
 - `wait_until` réévalue son expression à chaque frame.
 - Une attente est seule sur sa ligne, au premier niveau de la séquence ou dans un `for` borné.
