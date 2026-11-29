@@ -450,10 +450,12 @@ def test_le_floor_final_d_un_rigid_relit_static_character_et_rigid(tmp_path):
 
     supports = _floor_supports(tmp_path, [crate, static, hero, other])
 
-    # Types 1 (Crate), 2 (Floor), 3 (Hero), 4 (Other). Le Rigid repose sur le Static, le Character et l'autre Rigid ;
-    # le Character ne se pose toujours que sur le Static, ni sur un Rigid ni sur un autre Character.
+    # Types 1 (Crate), 2 (Floor), 3 (Hero), 4 (Other). Le Rigid repose sur le Static, le Character et l'autre Rigid.
+    # Le Character repose sur le Static et sur un Rigid, mais entre deux corps qui pourraient se porter l'un l'autre
+    # un seul sens est émis (index bas -> index haut), sans support circulaire : Crate (1) porte Hero (3), donc Hero
+    # ne se pose que sur le Static (2) et sur l'autre Rigid d'index plus haut (4), pas sur Crate.
     assert supports[1] == {2: [(0, 0)], 3: [(0, 0)], 4: [(0, 0)]}
-    assert supports[3] == {2: [(0, 0)]}
+    assert supports[3] == {2: [(0, 0)], 4: [(0, 0)]}
 
 
 def test_l_etat_de_floor_est_en_ewram_sans_grossir_actor(tmp_path):

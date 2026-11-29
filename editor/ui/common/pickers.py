@@ -120,7 +120,13 @@ def attached_script_slot(
         gesture = asset_creation.create_blank(proj, "script", folder, name=name, template=template)
         get_history().push(RefreshAfterCmd(gesture.command, get_dispatcher().notify_disk_changed))
         path = folder / f"{gesture.names[0]}.lua"
-        slot.pick(proj.script_reference(path))
+        # `_created` a déjà posé le nom tapé pour l'affichage. On range ici la
+        # référence logique réelle (identique au nom tapé, sauf si la création l'a
+        # suffixé) : `slot.pick` ne renotifie pas une valeur inchangée, donc on
+        # commit explicitement pour que l'appelant enregistre bien le script neuf.
+        ref = proj.script_reference(path)
+        slot.set_value(ref)
+        on_assigned(ref)
         get_dispatcher().notify_scripts_changed()
         open_file(str(path))
 
