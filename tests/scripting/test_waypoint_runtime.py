@@ -52,7 +52,7 @@ def test_c_emis_suit_chaque_acteur_et_les_modes(tmp_path):
         "static int isqrt(int n) { int i=0; while((i+1)*(i+1)<=n) i++; return i; }",
         "static int actor_move_and_collide(Actor* a, Vec2 d) {",
         "  if(blocked) return 1;",
-        "  a->x += d.x*256; a->y += d.y*256; return 0; }",
+        "  a->x += d.x; a->y += d.y; return 0; }",   # d est déjà en Q8 (256 = un pixel)
         *path_data_lines(scene), functions,
         "static void init_path(void) {", *path_init_lines(scene, [], 0), "}",
         "int main(void) {",

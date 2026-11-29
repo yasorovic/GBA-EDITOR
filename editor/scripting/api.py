@@ -483,10 +483,14 @@ RUNTIME_API: dict[str, ApiFunc] = {
     "actor:move_and_collide": ApiFunc(
         lua_name="actor:move_and_collide", c_func="actor_move_and_collide",
         params=[Param("delta", PARAM_VEC2)], ret="bool", self_first=True,
-        doc=("Moves by `delta` (a vec2 of pixels: direction AND distance) and stops at "
-             "solid map tiles (walls), sliding along the free axis. Returns true if a wall "
-             "stopped part of the move. Unlike `move`, it reacts to the map; actor-vs-actor "
-             "separation stays the job of block-response shapes. Ex: "
+        doc=("Moves by `delta` (a vec2 in sub-pixels, 256 = one pixel: direction AND "
+             "distance) and stops at "
+             "solid map tiles (walls), sliding along the free axis. The sub-pixel part is "
+             "kept, so a move slower than one pixel per frame accumulates instead of "
+             "rounding to zero. You normally get `delta` from a navigation helper "
+             "(direction_at, arrive, keep_distance), already at this scale. Returns true if "
+             "a wall stopped part of the move. Unlike `move`, it reacts to the map; "
+             "actor-vs-actor separation stays the job of block-response shapes. Ex: "
              "self:move_and_collide(navigation:direction_at(flow, self.position) * 2)"),
     ),
 
@@ -797,7 +801,7 @@ RUNTIME_API: dict[str, ApiFunc] = {
              "instance, or nil if the scene has no free actor slot. An optional table sets its "
              "exports: actor:spawn(\"Bullet\", pos, { speed = 8, team = \"RED\" }); absent"
              " keys keep the prefab's value. Ex: local b = actor:spawn(\"Bullet\", "
-             "vec2(116, 76)); if b then b:set_velocity(0, -2) end. A state name on the "
+             "vec2(116, 76)); if b then b.velocity = vec2(0, -512) end. A state name on the "
              "result (b:play_anim(\"boom\")) is judged in the prefab's sprites."),
     ),
     "actor.get": ApiFunc(
@@ -1391,9 +1395,11 @@ RUNTIME_API: dict[str, ApiFunc] = {
         params=[Param("flow", PARAM_INT, doc="A flow grid written by flow_to or make_flow."),
                 Param("position", PARAM_VEC2, doc="A world position, a vec2 (the agent).")],
         ret="vec2",
-        doc="Reads the flow grid at a world position and returns the unit step (a vec2, "
-            "-1/0/1 per axis) toward the source: navigation:direction_at(flow, position). "
-            "(0, 0) at the source or on an unreachable cell. Apply it with "
+        doc="Reads the flow grid at a world position and returns the unit step (a vec2 in "
+            "sub-pixels, -256/0/256 per axis, i.e. one pixel) toward the source: "
+            "navigation:direction_at(flow, position). "
+            "(0, 0) at the source or on an unreachable cell; the sign still reads directly "
+            "(dir.x > 0). Apply it with "
             "self:move_and_collide(navigation:direction_at(flow, self.position) * 2).",
     ),
     "navigation.reachable": ApiFunc(
@@ -1430,9 +1436,11 @@ RUNTIME_API: dict[str, ApiFunc] = {
                 Param("slow_radius", PARAM_INT, doc="Distance from which the speed ramps down."),
                 Param("max_speed", PARAM_INT, doc="Top speed in pixels per call.")],
         ret="vec2",
-        doc="Returns the move toward target, a vec2 of pixels: (0, 0) within stop_radius, then "
+        doc="Returns the move toward target, a vec2 in sub-pixels (256 = one pixel): (0, 0) "
+            "within stop_radius, then "
             "ramped linearly up to max_speed between stop_radius and slow_radius, full speed "
-            "beyond. Apply it with self:move_and_collide(...). No grid, no state.",
+            "beyond. The sub-pixel scale lets a slow approach survive: apply it with "
+            "self:move_and_collide(...). No grid, no state.",
     ),
     "navigation.keep_distance": ApiFunc(
         lua_name="navigation.keep_distance", c_func="_nav_keep_distance",   # vitrine
@@ -1442,7 +1450,8 @@ RUNTIME_API: dict[str, ApiFunc] = {
                 Param("max_distance", PARAM_INT, doc="Above this, the agent closes in."),
                 Param("speed", PARAM_INT, doc="Move speed in pixels per call.")],
         ret="vec2",
-        doc="Returns a move that closes in past max_distance, backs away below min_distance, and "
+        doc="Returns a move (a vec2 in sub-pixels, 256 = one pixel) that closes in past "
+            "max_distance, backs away below min_distance, and "
             "is (0, 0) inside the band: navigation:keep_distance(position, target, min, max, speed). "
             "Apply it with self:move_and_collide(...). No grid, no state.",
     ),
@@ -2209,9 +2218,11 @@ RUNTIME_PROPS: dict[str, ApiProp] = {
         lua_name="actor.anim_speed", c_getter="actor_get_anim_speed",
         c_setter="actor_set_anim_speed", ptype=PARAM_INT, self_first=True,
         doc="Overrides the speed (GBA ticks between two frames) of the current "
-            "animation. 0 = the speed set for this state in the Sprite Editor, which "
-            "remains the source of truth. Does not reset to 0 by itself: a temporary "
-            "effect (slow motion) is closed explicitly by the script that opened it.",
+            "animation. -1 = the speed set for this state in the Sprite Editor, which "
+            "remains the source of truth (the default). 0 = freeze the animation on "
+            "the current frame. A positive value is an explicit tick count. Does not "
+            "reset to -1 by itself: a temporary effect (slow motion, freeze) is closed "
+            "explicitly by the script that opened it.",
     ),
     "actor.anim_length": ApiProp(
         lua_name="actor.anim_length", c_getter="actor_get_anim_length",

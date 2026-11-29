@@ -689,9 +689,12 @@ def test_la_sonde_ecrit_et_relit_dans_le_c_emis(tmp_path):
     assert sortie["COST"].split() == ["5", "-1"]
     # arrived sur le champ de flux : la source (1, 1) vaut 4 (arrivé), une autre case non.
     assert sortie["ARRIVED"].split() == ["1", "0"]
-    # arrive : rampe à mi-approche (dist 50, stop 10, slow 100 -> speed 4 -> (2,3)),
-    # plein régime (slow 40 -> speed 10 -> (6,8)), et nul dans le rayon d'arrêt.
-    assert sortie["ARRIVE"].split() == ["2", "3", "6", "8", "0", "0"]
+    # arrive : déplacement rendu en sous-pixels Q8 (256 = un pixel). Rampe à
+    # mi-approche (dist 50, stop 10, slow 100 -> speed 4 -> 30*4*256/50=614,
+    # 40*4*256/50=819), plein régime (slow 40 -> speed 10 -> 1536, 2048), et nul
+    # dans le rayon d'arrêt.
+    assert sortie["ARRIVE"].split() == ["614", "819", "1536", "2048", "0", "0"]
     # keep_distance : (0,0) dans la bande, se rapproche au-delà de max (dist 50 > 40
-    # -> (3,4)), s'éloigne sous min (dist 5 < 20 -> (-3,-4)).
-    assert sortie["KEEP"].split() == ["0", "0", "3", "4", "-3", "-4"]
+    # -> 30*5*256/50=768, 40*5*256/50=1024), s'éloigne sous min (dist 5 < 20 ->
+    # -768, -1024), en sous-pixels Q8.
+    assert sortie["KEEP"].split() == ["0", "0", "768", "1024", "-768", "-1024"]

@@ -182,15 +182,16 @@ int main(void) {
            GRID_RAM_ARRIVED(3 * GRID_RAM_STEP + half, 2 * GRID_RAM_STEP + half)); /* cell (4,3) -> 0 */
 
     /* --- Navigation sans grille : arrive, keep_distance (vec2 -> vec2) --- */
-    /* arrive from (0,0) to (30,40), dist 50 : ramp (stop 10, slow 100 -> speed 4
-     * -> (2,3)), full speed (slow 40 -> speed 10 -> (6,8)), inside stop -> (0,0). */
+    /* arrive from (0,0) to (30,40), dist 50 : move returned in Q8 sub-pixels
+     * (256 = one pixel). Ramp (stop 10, slow 100 -> speed 4 -> (614,819)), full
+     * speed (slow 40 -> speed 10 -> (1536,2048)), inside stop -> (0,0). */
     Vec2 ar = GRID_RAM_ARRIVE(0, 0, 30, 40, 10, 100, 10);
     Vec2 af = GRID_RAM_ARRIVE(0, 0, 30, 40, 10, 40, 10);
     Vec2 az = GRID_RAM_ARRIVE(0, 0, 3, 4, 10, 100, 10);
     printf("ARRIVE %d %d %d %d %d %d\n", ar.x, ar.y, af.x, af.y, az.x, az.y);
 
-    /* keep_distance : (0,0) in the band, close in past max (dist 50 > 40 -> (3,4)),
-     * back away below min (dist 5 < 20 -> (-3,-4)). */
+    /* keep_distance (Q8 sub-pixels) : (0,0) in the band, close in past max
+     * (dist 50 > 40 -> (768,1024)), back away below min (dist 5 < 20 -> (-768,-1024)). */
     Vec2 kb = GRID_RAM_KEEP(0, 0, 30, 40, 20, 60, 5);
     Vec2 kc = GRID_RAM_KEEP(0, 0, 30, 40, 20, 40, 5);
     Vec2 kf = GRID_RAM_KEEP(0, 0, 3, 4, 20, 60, 5);

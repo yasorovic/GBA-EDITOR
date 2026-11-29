@@ -1447,7 +1447,11 @@ static inline int actor_follow_path(Actor* s, int h, int speed) {
     int dx = target.x - (s->x >> 8), dy = target.y - (s->y >> 8);
     int dist = isqrt(dx * dx + dy * dy);
     if (speed < 0) speed = 0;
-    if (dist > speed && dist) { dx = dx * speed / dist; dy = dy * speed / dist; }
+    /* move_and_collide attend un delta en Q8 (256 = un pixel) : on cadre dx/dy
+       là-dessus. Au régime (dist > speed) la direction porte le sous-pixel ;
+       sur le dernier pas on vise le point exact (dx/dy en pixels, décalés). */
+    if (dist > speed && dist) { dx = dx * speed * 256 / dist; dy = dy * speed * 256 / dist; }
+    else { dx *= 256; dy *= 256; }
     if (actor_move_and_collide(s, (Vec2){dx, dy})) return 0;
     if (dist > speed) return 0;
     if (p->count == 1) { if (p->mode == 0) f->direction = 0; return 1; }
@@ -1476,17 +1480,20 @@ static inline int grid_value_at(const unsigned char *cells, int w, int h,
 }
 
 /* grid_step_at : lit un champ de flux (écrit par grid_flow_map) à une position
-   MONDE et rend le pas UNITAIRE vers la source : (1,0) droite, (-1,0) gauche,
-   (0,1) bas, (0,-1) haut, (0,0) à la source (4), hors de portée (255) ou hors
-   grille. Couche itération au-dessus de grid_value_at. */
+   MONDE et rend le pas UNITAIRE vers la source, en SOUS-PIXELS Q8 (256 = un
+   pixel, l'échelle de move_and_collide) : (256,0) droite, (-256,0) gauche,
+   (0,256) bas, (0,-256) haut, (0,0) à la source (4), hors de portée (255) ou
+   hors grille. Appliqué tel quel, c'est un pixel par image ; multiplié, autant
+   de pixels. Le signe du pas reste lisible (`dir.x > 0`). Couche itération
+   au-dessus de grid_value_at. */
 static inline Vec2 grid_step_at(const unsigned char *dirs, int w, int h,
                                 int shift, int px, int py) {
     switch (grid_value_at(dirs, w, h, shift, px, py)) {
-        case 0:  return (Vec2){ 1,  0};
-        case 1:  return (Vec2){-1,  0};
-        case 2:  return (Vec2){ 0,  1};
-        case 3:  return (Vec2){ 0, -1};
-        default: return (Vec2){ 0,  0};
+        case 0:  return (Vec2){ 256,    0};
+        case 1:  return (Vec2){-256,    0};
+        case 2:  return (Vec2){   0,  256};
+        case 3:  return (Vec2){   0, -256};
+        default: return (Vec2){   0,    0};
     }
 }
 
@@ -1761,9 +1768,12 @@ static inline int grid_arrived(const unsigned char *dirs, int w, int h,
 }
 
 /* Navigation sans grille — des primitives de déplacement : une position et une
-   cible (MONDE, pixels) en entrée, un vec2 de DÉPLACEMENT en sortie, à appliquer
-   avec move_and_collide. Aucun état, aucune grille, tout en entiers (isqrt pour
-   la magnitude, dx*speed/dist pour la direction, comme actor_move_to). */
+   cible (MONDE, pixels) en entrée, un vec2 de DÉPLACEMENT en SOUS-PIXELS Q8
+   (256 = un pixel, l'échelle de move_and_collide) en sortie. Les rayons et la
+   vitesse d'entrée restent en pixels ; seul le déplacement rendu porte le
+   sous-pixel, pour qu'une approche lente (moins d'un pixel par image) ne tombe
+   pas à zéro. Aucun état, aucune grille, tout en entiers (isqrt pour la
+   magnitude, dx*speed*256/dist pour la direction, comme actor_move_to). */
 
 /* nav_arrive : déplacement vers `target`, nul à `stop_radius`, puis ralenti
    linéairement de 0 à `max_speed` entre stop_radius et slow_radius, et plein
@@ -1778,7 +1788,7 @@ static inline Vec2 nav_arrive(Vec2 position, Vec2 target,
         speed = max_speed * (dist - stop_radius) / (slow_radius - stop_radius);
     if (speed < 0) speed = 0;
     if (speed > max_speed) speed = max_speed;
-    return (Vec2){ dx * speed / dist, dy * speed / dist };
+    return (Vec2){ dx * speed * 256 / dist, dy * speed * 256 / dist };
 }
 
 /* nav_keep_distance : rapproche au-delà de `max_distance`, éloigne sous
@@ -1790,8 +1800,8 @@ static inline Vec2 nav_keep_distance(Vec2 position, Vec2 target,
     int dist = isqrt(dx * dx + dy * dy);
     if (dist == 0) return (Vec2){0, 0};
     if (speed < 0) speed = 0;
-    if (dist > max_distance) return (Vec2){ dx * speed / dist, dy * speed / dist };
-    if (dist < min_distance) return (Vec2){ -dx * speed / dist, -dy * speed / dist };
+    if (dist > max_distance) return (Vec2){ dx * speed * 256 / dist, dy * speed * 256 / dist };
+    if (dist < min_distance) return (Vec2){ -dx * speed * 256 / dist, -dy * speed * 256 / dist };
     return (Vec2){0, 0};
 }
 
