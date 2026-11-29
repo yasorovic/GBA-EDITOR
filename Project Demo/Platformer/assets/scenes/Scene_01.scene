@@ -534,6 +534,19 @@
       "notes": ""
     }
   ],
+  "paths": [
+    {
+      "name": "GuardRoute",
+      "x": 304,
+      "y": 160,
+      "points": [
+        {"x": -16, "y": 0},
+        {"x": 8, "y": 0}
+      ],
+      "mode": "ping_pong",
+      "notes": "Ronde horizontale du garde sur le sol."
+    }
+  ],
   "areas": [
     {
       "name": "Door",

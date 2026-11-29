@@ -17,7 +17,7 @@ from codegen.runtime_codegen.gen_scene_query import (
 )
 from codegen.runtime_codegen.gen_sprite import anim_oam_pass_lines, resolve_initial_appearance
 from codegen.runtime_codegen.interact_gen import interact_tick_lines
-from codegen.runtime_codegen.model_desc import hook_pass_lines, model_desc_lines, sfx_input_pass_lines
+from codegen.runtime_codegen.model_desc import hook_pass_lines, model_desc_lines, model_desc_sym, sfx_input_pass_lines
 from codegen.runtime_codegen.physics.areas import area_contact_lines, area_parent_lines, area_update_lines, scripted_areas, area_hook_prefix
 from codegen.runtime_codegen.physics.audio_emitters import emitter_tick_lines
 from codegen.runtime_codegen.physics.contacts import contact_tick_lines
