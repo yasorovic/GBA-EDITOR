@@ -143,12 +143,13 @@ typedef struct OamEntry {
     /* ── 16 bits ─────────────────────────────────────────────────────── */
     s16 frame;             /* index de frame dans le spritesheet */
     s16 timer;             /* ticks écoulés depuis la dernière frame (tick d'animation) */
-    /* Surcharge de la vitesse (ticks entre deux frames) de l'état courant —
-       même mécanisme que UIImageInfo.speed (cf. gba_engine.h), amené sur
-       l'acteur. 0 = la vitesse réglée pour cet état dans le Sprite Editor,
-       qui reste la source de vérité (self.anim_speed). Ne se remet pas à 0
-       tout seul quand l'état change : un effet temporaire (temps ralenti)
-       se referme explicitement par le script qui l'a ouvert. */
+    /* Surcharge de la vitesse (ticks entre deux frames) de l'état courant
+       (self.anim_speed). -1 = la vitesse réglée pour cet état dans le Sprite
+       Editor, qui reste la source de vérité ; c'est la valeur à la naissance
+       (cf. gen_actor_init). 0 = animation figée sur la frame courante. >0 =
+       vitesse explicite. Ne revient pas à -1 tout seul quand l'état change :
+       un effet temporaire (temps ralenti, gel) se referme explicitement par le
+       script qui l'a ouvert, en reposant -1. */
     s16 anim_speed;
     /* Écrits à CHAQUE tick d'animation par main_gen._anim_tick_lines. Ce
        n'est PAS une duplication des tables ROM : `anim_length` est la

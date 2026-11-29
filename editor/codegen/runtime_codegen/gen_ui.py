@@ -57,7 +57,7 @@ def emit_ui_images_c(p: Project, sprite_offsets: dict, obj_place: dict,
         elem = (elem_index or {}).get(qname, -1)
         if sprite is None or not sprite.asset:
             rows.append(f"    {{ {x}, {y}, {im.w}, {im.h}, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, "
-                        f"0, 0, 0, 1, 1, 0, {elem} }},  /* {im.name} — no sprite */")
+                        f"0, 0, 0, 1, 1, -1, {elem} }},  /* {im.name} — no sprite */")
             if emit:
                 emit("log_line", f"[ui] image '{im.name}': no sprite — nothing will be drawn"
                                  " at this place.")
@@ -85,7 +85,7 @@ def emit_ui_images_c(p: Project, sprite_offsets: dict, obj_place: dict,
             f"{ss}_anim_dirs, {ss}_state_start, {ss}_state_speed, {ss}_state_loop, "
             f"{n_states}, {st0}, {1 if im.playing else 0}, "
             f"{base}, {sprite.tiles_per_frame}, {oam_rel}, {prio}, "
-            f"{g['cols']}, {g['rows']}, {int(getattr(im, 'anim_speed', 0) or 0)}, "
+            f"{g['cols']}, {g['rows']}, {int(getattr(im, 'anim_speed', -1))}, "
             f"{elem} }},"
             f"  /* {im.name} — {sprite.name}"
             + (f", pavage {g['cols']}×{g['rows']}"

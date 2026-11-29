@@ -413,8 +413,10 @@ class BackgroundAnimation:
     # compteur (c'est même sa raison d'être). En `shared` toutes les copies
     # partagent un unique compteur ; l'éditeur ne propose donc pas ces champs.
     start_frame: int = 0
-    # SURCHARGE de la cadence de l'animé, en ticks 60 Hz. 0 = celle de l'animé —
-    # même convention que `UIContainer.fill_speed` vis-à-vis du sprite qu'il pave.
+    # SURCHARGE de la cadence de l'animé, en ticks 60 Hz. 0 = celle de l'animé.
+    # (NB : contrairement à `UIContainer.fill_speed` et `actor.anim_speed`, passés
+    # à -1 = défaut / 0 = gel, ce champ garde l'ancienne convention 0 = défaut ; sa
+    # cadence est résolue au BUILD, le runtime ne voit jamais 0 pour l'inverser.)
     # Deux copies à des vitesses différentes se désynchronisent durablement, là
     # où deux images de départ distinctes gardent le même rythme.
     speed: int = 0

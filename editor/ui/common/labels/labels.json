@@ -685,7 +685,7 @@
     "uiinsp.fill.speed_suffix": {
       "text": " frames"
     },
-    "uiinsp.fill.speed_tip": { "text": "Sets the frames between two animation frames, overriding the speed of the state. 0 (= From sprite) keeps the value edited in the Sprite Editor." },
+    "uiinsp.fill.speed_tip": { "text": "Sets the frames between two animation frames, overriding the speed of the state. -1 (= From sprite) keeps the value edited in the Sprite Editor; 0 freezes the fill on its current frame." },
     "uiinsp.fill.margins": {
       "text": "Margins"
     },

@@ -40,7 +40,10 @@ LEGACY_MANIFEST_NAME = "project.json"
 # de `version` (celle du JEU, saisie par l'auteur). Absente = projet d'avant
 # son introduction. À incrémenter seulement quand une écriture devient illisible
 # par l'éditeur précédent ; un projet plus récent que l'éditeur est refusé.
-PROJECT_FORMAT_VERSION = 1
+# v2 (2026-11-29) : `fill_speed` d'un fond de conteneur passe à la grammaire
+# -1 = vitesse de l'état / 0 = gel ; un 0 hérité (= « vitesse de l'état ») est
+# converti en -1 par `_migrate_fill_speed`, gardée par cette version.
+PROJECT_FORMAT_VERSION = 2
 
 
 class ProjectManifestError(Exception):

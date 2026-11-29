@@ -1659,9 +1659,11 @@ typedef struct UIImageInfo {
        Une image vaut toujours 1×1. Les N sprites pointent la MÊME frame : le
        pavage coûte des slots OAM, pas une tuile de plus. */
     unsigned char cols, rows;
-    /* Surcharge de `state_speed[state]`, en ticks entre deux frames. 0 = la
-       vitesse du sprite, qui reste la source de vérité. */
-    unsigned char speed;
+    /* Surcharge de `state_speed[state]`, en ticks entre deux frames. -1 = la
+       vitesse du sprite, qui reste la source de vérité (le défaut). 0 = animation
+       figée sur la frame courante. >0 = vitesse explicite. Même grammaire que
+       `self.anim_speed` côté acteur (cf. actor_types_static.h). */
+    signed char speed;
     /* Index dans `g_ui_elements` (visibilité) — cf. plus bas. */
     short elem;
 } UIImageInfo;
@@ -4773,9 +4775,10 @@ void ui_image_update(void) {
         int fs = 0, fc = 1;
         ui_image_seq(I, S->state, &fs, &fc);
         if (S->playing && fc > 1 && I->state_speed) {
-            /* `speed` surcharge la vitesse de l'état ; 0 = celle du sprite. */
-            int sp = I->speed ? I->speed : I->state_speed[S->state];
-            if (++S->timer >= sp) {
+            /* `speed` surcharge la vitesse de l'état : -1 = celle du sprite,
+               0 = figé, >0 = ticks explicites (cf. UIImageInfo.speed). */
+            int sp = I->speed < 0 ? I->state_speed[S->state] : I->speed;
+            if (sp > 0 && ++S->timer >= sp) {
                 S->timer = 0;
                 int fi = S->frame - fs;
                 if (I->state_loop && I->state_loop[S->state])

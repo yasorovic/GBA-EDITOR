@@ -62,6 +62,9 @@ def actor_init_lines(p, owner, obj_layout, *, slot, entry, name, type_id, positi
         "priority": number_c(getattr(owner, "priority", 0), names, mask=3),
         "facing_auto": int(getattr(component, "facing_auto", True)),
         "anim_state": initial_state_rank(component, sprite),
+        # -1 = suivre la vitesse authored de l'état (cf. gen_sprite) ; un script
+        # pose 0 pour figer l'animation, >0 pour une vitesse explicite.
+        "anim_speed": -1,
         "frame_w": sprite.frame_w if sprite else 0,
         "frame_h": sprite.frame_h if sprite else 0,
         **affine_init_fields(affine),

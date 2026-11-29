@@ -775,6 +775,26 @@ class Project(ProjectPathsMixin, ProjectVariablesMixin, ProjectTextsMixin,
                     names.append(tr.trigger)
         return names
 
+    def _migrate_fill_speed(self):
+        """Bascule la grammaire de `fill_speed` d'un fond de conteneur.
+
+        Un 0 hérité signifiait « la vitesse de l'état » (le défaut) ; il devient
+        -1, puisque 0 veut désormais dire « fond figé » (aligné sur
+        `actor.anim_speed`). En mémoire seulement : le fichier n'est réécrit qu'à
+        la prochaine sauvegarde du layout.
+
+        Gardé par la version de format du projet : sur un projet déjà en v2 ou
+        plus, un 0 est un gel VOULU par l'auteur, on n'y touche pas.
+        """
+        # Figé à 2 (la version qui a introduit la bascule), pas au format courant :
+        # un format ultérieur ne doit pas refaire tourner cette conversion.
+        if getattr(self, "_loaded_format_version", 0) >= 2:
+            return
+        for lay in self.ui_layouts:
+            for el in lay.elements:
+                if getattr(el, "fill_speed", None) == 0:
+                    el.fill_speed = -1
+
     def _migrate_box_dirs(self):
         """Renomme les trois dossiers de boîtes vers leur nom au SINGULIER.
 
@@ -1056,6 +1076,8 @@ class Project(ProjectPathsMixin, ProjectVariablesMixin, ProjectTextsMixin,
             return
         d = json.loads(manifest.read_text(encoding="utf-8"))
         found = int(d.get("format_version", 0))
+        # Retenu pour les migrations gardées par version (cf. `_migrate_fill_speed`).
+        self._loaded_format_version = found
         if found > PROJECT_FORMAT_VERSION:
             raise ProjectFileError(
                 f"Project \"{self.root.name}\" was created by a newer version of the editor (format "
@@ -1316,6 +1338,7 @@ class Project(ProjectPathsMixin, ProjectVariablesMixin, ProjectTextsMixin,
         # par nom, et doit les trouver déjà chargés.
         self.ui_layouts.load()
         self.migrate_legacy_pages()
+        self._migrate_fill_speed()
         self._migrate_box_dirs()
         self._migrate_sound_states()
         self.music_boxes.load()

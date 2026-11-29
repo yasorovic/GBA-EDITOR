@@ -313,10 +313,12 @@ def anim_tick_lines(idx: int, sym: str, has_frame_sfx: bool = False,
         f"            g_oam_entries[{e}].frame=_fs; g_oam_entries[{e}].timer=0;",
         f"        }}",
         f"        g_oam_entries[{e}].timer++;",
-        # self.anim_speed surcharge la vitesse de l'état ; 0 = celle du sprite
-        # (même règle que UIImageInfo.speed).
-        f"        int _asp=g_oam_entries[{e}].anim_speed?g_oam_entries[{e}].anim_speed:{sym}_state_speed[_st];",
-        f"        if(g_oam_entries[{e}].timer>=_asp){{",
+        # self.anim_speed surcharge la vitesse de l'état : -1 = celle du sprite
+        # (source de vérité), 0 = animation figée, >0 = ticks entre deux frames.
+        # Le champ naît à -1 (cf. gen_actor_init) ; seul un script y pose 0.
+        f"        int _ov=g_oam_entries[{e}].anim_speed;",
+        f"        int _asp=_ov<0?{sym}_state_speed[_st]:_ov;",
+        f"        if(_asp>0 && g_oam_entries[{e}].timer>=_asp){{",
         f"            g_oam_entries[{e}].timer=0;",
         f"            int _fi=g_oam_entries[{e}].frame-_fs;",
         f"            int _fprev=g_oam_entries[{e}].frame;",

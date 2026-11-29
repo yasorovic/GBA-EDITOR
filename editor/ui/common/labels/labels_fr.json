@@ -1802,7 +1802,7 @@
     "uiinsp.fill.state_tip": { "text": "Définit l’état d’animation initial. Un fond de panneau reçoit sa propre constante IMAGE_*, comme toute image." },
     "uiinsp.fill.state_title": { "text": "État initial" },
     "uiinsp.fill.state_note": { "text": "Un script peut le changer ensuite en écrivant l’état de l’image : interface:get(\"nom\").state = \"état\"." },
-    "uiinsp.fill.speed_tip": { "text": "Définit le nombre d’images entre deux images d’animation, en remplaçant la vitesse de l’état. 0 (du sprite) conserve la valeur modifiée dans l’éditeur de sprites." },
+    "uiinsp.fill.speed_tip": { "text": "Définit le nombre d’images entre deux images d’animation, en remplaçant la vitesse de l’état. -1 (du sprite) conserve la valeur modifiée dans l’éditeur de sprites ; 0 fige le fond sur son image courante." },
     "uiinsp.fill.speed_title": { "text": "Vitesse d’animation" },
     "uiinsp.fill.speed_note": { "text": "Cette valeur reste l’unique source de vérité : sinon, fixer une vitesse là-bas n’aurait plus silencieusement aucun effet ici." },
     "uiinsp.list.selection_tip": { "text": "Définit si cette liste lit la croix directionnelle. Une liste inactive reste à l’écran et garde son élément courant ; elle cesse seulement de bouger." },

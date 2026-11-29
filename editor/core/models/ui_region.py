@@ -714,7 +714,9 @@ class FillMixin:
     # sans ce zéro, corriger une vitesse dans le Sprite Editor cesserait d'avoir
     # effet ici sans que rien ne le dise. Cf. `UIImage`, qui refuse pour la même
     # raison de recopier frames et vitesses.
-    fill_speed: int = 0
+    # -1 = la vitesse de l'état (le défaut, affiché « From sprite »), 0 = fond
+    # figé, >0 = ticks explicites. Même grammaire que `actor.anim_speed`.
+    fill_speed: int = -1
     # Priorité OBJ du fond sprite — surchargeable comme celle d'une image
     # (-1 = PRIORITY_INHERIT, hérite de l'acteur ancré ; 0-3 explicite). Un champ
     # et non plus une propriété figée : chaque élément d'UI porte SA priorité, et
@@ -737,7 +739,10 @@ class FillMixin:
                 "fill_asset": str(d.get("fill_asset", "")),
                 "fill_sprite": str(d.get("fill_sprite", "")),
                 "fill_state": str(d.get("fill_state", "")),
-                "fill_speed": max(0, min(255, int(d.get("fill_speed", 0) or 0))),
+                # Lu tel quel (pas de `or`, qui écraserait un 0 = gel) ; la
+                # conversion du 0 hérité en -1 est faite par la migration de
+                # projet (`_migrate_fill_speed`, gardée par la version de format).
+                "fill_speed": max(-1, min(255, int(d.get("fill_speed", -1)))),
                 "priority": _clamp_priority(d.get("priority", PRIORITY_INHERIT))}
 
     @property
@@ -750,7 +755,7 @@ class FillMixin:
 
     @property
     def anim_speed(self) -> int:
-        return int(self.fill_speed or 0)
+        return int(self.fill_speed)
 
     @property
     def playing(self) -> bool:
@@ -1000,10 +1005,13 @@ class UIImage(RectGeometryMixin):
     # Pendant de `UIContainer.fill_speed` : une image ne surcharge pas la vitesse de
     # l'état, elle DÉSIGNE un sprite. Propriété constante plutôt que champ, pour
     # que le codegen lise la même chose sur les deux types.
-    anim_speed = 0
-    # 0 = l'image se fige sur la première frame de l'état. Un HUD est plein
-    # d'icônes qui ne bougent pas, et les faire tourner coûterait un tick et une
-    # réécriture de tilemap par image et par frame.
+    anim_speed = -1
+    # -1 = la vitesse de l'état (« du sprite »), qui reste la source de vérité ;
+    # même grammaire que `actor.anim_speed` (-1 défaut, 0 gel, >0 explicite). Une
+    # image se fige en posant `playing` à faux (ci-dessous) ou en choisissant un
+    # état d'une seule frame ; un fond de conteneur, lui, peut aussi poser 0. Un
+    # HUD est plein d'icônes à état unique, qui ne coûtent alors aucun tick ni
+    # réécriture de tilemap.
     playing: bool = True
     # Priorité OBJ (0 = devant, 3 = derrière). -1 = PRIORITY_INHERIT : l'image
     # prend, en cible OBJ, la priorité de l'acteur auquel son nœud est ancré —

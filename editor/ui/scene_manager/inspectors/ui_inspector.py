@@ -484,7 +484,7 @@ class UIInspector(QWidget):
         self._fill_speed = UnitSpin()
         self._fill_speed.setFont(QFont(T.MONO, T.MD))
         self._fill_speed.setStyleSheet(QSS.spinbox)
-        self._fill_speed.setRange(0, 255)
+        self._fill_speed.setRange(-1, 255)
         self._fill_speed.setSpecialValueText(label("uiinsp.fill.speed_from"))
         self._fill_speed.setSuffix(label("uiinsp.fill.speed_suffix"))
         self._fill_speed.setKeyboardTracking(False)
@@ -1214,7 +1214,7 @@ class UIInspector(QWidget):
         self._fill_sprite.blockSignals(False)
         self._reload_fill_states()
         self._fill_speed.blockSignals(True)
-        self._fill_speed.setValue(int(getattr(el, "fill_speed", 0) or 0))
+        self._fill_speed.setValue(int(getattr(el, "fill_speed", -1)))
         self._fill_speed.blockSignals(False)
 
     def _reload_fill_states(self):
