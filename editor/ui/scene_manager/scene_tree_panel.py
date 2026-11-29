@@ -27,6 +27,7 @@ from ui.common.tree_selection import highlight_matching
 from ui.common.selection_grammar import RowSelectionDelegate
 
 from core.models.scene import Actor, Area, Scene
+from core.models.waypoint_path import WaypointPath
 from core.project import Project
 from core.models.field_value import number_value
 from core.selection_bus import (
@@ -53,6 +54,7 @@ T_SCENE  = "scene"
 T_ACTOR  = "actor"
 T_CAMERA = "camera"          # une caméra POSSÉDÉE par la scène active
 T_AREA   = "area"            # une zone de jeu posée dans la scène active
+T_PATH   = "path"            # un itinéraire fixe de la scène
 T_COLLISION = "collision_map"  # carte de collision intégrée à la scène
 T_GRID   = "grid"            # une grille de données possédée par la scène
 T_PREFAB = "prefab"
@@ -70,6 +72,8 @@ def _content_member(node_type: str, obj) -> str | None:
         return f"camera:{obj.name}"
     if node_type == T_AREA:
         return f"area:{obj.name}"
+    if node_type == T_PATH:
+        return f"path:{obj.name}"
     if node_type == T_COLLISION:
         return "collision"
     if node_type == T_GRID:
@@ -128,6 +132,8 @@ def _lua_handle(node_type: str, obj) -> str:
         return "collision.tile_at(x, y)"
     if node_type == T_GRID:
         return f"data.grid.{obj.name}"
+    if node_type == T_PATH:
+        return f'path:get("{obj.name}")'
     if node_type == T_UI_ELEM:
         kind = getattr(obj, "kind", "")
         if kind in (KIND_TEXT, KIND_TEXTBOX):
@@ -391,6 +397,12 @@ class _ActiveSceneTree(_Tree):
                     host.addChild(area_item)
                 else:
                     self._add_content_root(T_AREA, area, area_item)
+            for path in scene.paths:
+                path_item = QTreeWidgetItem()
+                path_item.setData(0, _ROLE_TYPE, T_PATH)
+                path_item.setData(0, _ROLE_OBJ, path)
+                self._update_path_item(path_item, path)
+                self._add_content_root(T_PATH, path, path_item)
             for grid in scene.grids:
                 grid_item = QTreeWidgetItem()
                 grid_item.setData(0, _ROLE_TYPE, T_GRID)
@@ -424,6 +436,7 @@ class _ActiveSceneTree(_Tree):
         valid.add("collision")
         valid |= {f"camera:{c.name}" for c in scene.cameras}
         valid |= {f"area:{a.name}" for a in scene.areas}
+        valid |= {f"path:{p.name}" for p in scene.paths}
         valid |= {f"grid:{g.name}" for g in scene.grids}
         valid |= {f"ui:{getattr(n, 'layout_name', n)}" for n in scene.ui_layouts}
         layouts = (project.scene_ui_layouts(scene)
@@ -631,6 +644,14 @@ class _ActiveSceneTree(_Tree):
         item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable | Qt.ItemFlag.ItemIsDragEnabled)
         item.setForeground(0, QColor(_TEXT))
 
+    def _update_path_item(self, item: QTreeWidgetItem, path: WaypointPath):
+        item.setIcon(0, _ico("path", COLOR_DEFAULT))
+        item.setToolTip(0, tooltip(title=path.name,
+                                   body=label("scttree.ref_tip", handle=_lua_handle(T_PATH, path))))
+        item.setText(0, path.name)
+        item.setFlags((item.flags() | Qt.ItemFlag.ItemIsEditable) & ~Qt.ItemFlag.ItemIsDropEnabled)
+        item.setForeground(0, QColor(_TEXT))
+
     def _update_collision_item(self, item: QTreeWidgetItem):
         item.setIcon(0, _ico("view_collision", COLOR_DEFAULT))
         item.setToolTip(0, tooltip(
@@ -652,6 +673,9 @@ class _ActiveSceneTree(_Tree):
 
     def highlight_area(self, area: Area):
         self._highlight(T_AREA, area)
+
+    def highlight_path(self, path: WaypointPath):
+        self._highlight(T_PATH, path)
 
     def highlight_actor(self, actor: Actor):
         self._highlight(T_ACTOR, actor)
@@ -714,6 +738,8 @@ class _ActiveSceneTree(_Tree):
         elif typ == T_CAMERA:
             get_bus().select(CameraSelection(self._scene, item.data(0, _ROLE_OBJ)))
         elif typ == T_AREA:
+            get_bus().select(item.data(0, _ROLE_OBJ))
+        elif typ == T_PATH:
             get_bus().select(item.data(0, _ROLE_OBJ))
         elif typ == T_UI_ELEM:
             get_bus().select(UIElementSelection(item.data(0, _ROLE_PATH),
@@ -1003,6 +1029,14 @@ class _ActiveSceneTree(_Tree):
             menu.addAction(label("common.delete")).triggered.connect(
                 lambda: get_dispatcher().delete_areas([area]))
 
+        elif typ == T_PATH:
+            path = item.data(0, _ROLE_OBJ)
+            self._add_folder_actions(menu, T_PATH, path)
+            menu.addSeparator()
+            self.add_rename_action(menu, item, label("scttree.rename"))
+            menu.addAction(label("common.delete")).triggered.connect(
+                lambda: get_dispatcher().delete_paths([path]))
+
         elif typ == T_COLLISION:
             self._add_folder_actions(menu, T_COLLISION, item.data(0, _ROLE_OBJ))
 
@@ -1201,6 +1235,18 @@ class _ActiveSceneTree(_Tree):
             self._commit_rename_camera(item)
         elif typ == T_AREA:
             self._commit_rename_area(item)
+        elif typ == T_PATH:
+            path = item.data(0, _ROLE_OBJ)
+            old_name = path.name
+            if get_dispatcher().rename_path(path, item.text(0)):
+                state = self._panel._content_state
+                if state:
+                    state.rename_member(self._scene.name, f"path:{old_name}", f"path:{path.name}")
+                self._panel.refresh()
+            else:
+                self.blockSignals(True)
+                self._update_path_item(item, path)
+                self.blockSignals(False)
         elif typ == T_UI_ELEM:
             self._commit_rename_ui_elem(item)
         elif typ == T_FOLDER:
@@ -1656,6 +1702,7 @@ class SceneTreePanel(QWidget):
         add_menu.addAction(_ico("actor", COLOR_DEFAULT), label("common.actor")).triggered.connect(self._add_actor)
         add_menu.addAction(_ico("camera", COLOR_DEFAULT), label("common.camera")).triggered.connect(self._add_camera)
         add_menu.addAction(_ico("area", COLOR_DEFAULT), label("common.area")).triggered.connect(self._add_area)
+        add_menu.addAction(_ico("path", COLOR_DEFAULT), label("common.path")).triggered.connect(self._add_path)
         add_menu.addAction(_ico("ui_layout", COLOR_UI), label("common.interface")).triggered.connect(self._add_interface)
         add_menu.addSeparator()
         add_menu.addAction(_ico("folder", COLOR_DEFAULT), label("scttree.add_folder")).triggered.connect(self._add_folder)
@@ -1689,6 +1736,7 @@ class SceneTreePanel(QWidget):
             (T_UI_LAYOUT, "ui_layout", "scttree.filter_interface"),
             (T_CAMERA, "camera", "scttree.filter_cameras"),
             (T_AREA, "area", "scttree.filter_areas"),
+            (T_PATH, "path", "scttree.filter_paths"),
             (T_COLLISION, "view_collision", "scttree.filter_collision"),
             (T_GRID, "view_grid", "scttree.filter_grids"),
             ("unfiled", "folder", "scttree.filter_unfiled"),
@@ -1838,7 +1886,7 @@ class SceneTreePanel(QWidget):
                 while top.parent() is not None and top.parent() is not self._tree._content_root:
                     top = top.parent()
                 category_match |= top.parent() is self._tree._content_root and \
-                    node_type in (T_ACTOR, T_CAMERA, T_AREA, T_COLLISION, T_GRID,
+                    node_type in (T_ACTOR, T_CAMERA, T_AREA, T_PATH, T_COLLISION, T_GRID,
                                   T_UI_LAYOUT, T_UI_ELEM)
             child_match = False
             for index in range(item.childCount()):
@@ -1882,6 +1930,8 @@ class SceneTreePanel(QWidget):
             self._priority_tree.highlight_actor(obj)
         elif isinstance(obj, Area):
             self._tree.highlight_area(obj)
+        elif isinstance(obj, WaypointPath):
+            self._tree.highlight_path(obj)
         elif isinstance(obj, CameraSelection):
             if obj.camera is not None:
                 self._tree.highlight_camera(obj.camera)
@@ -1974,6 +2024,14 @@ class SceneTreePanel(QWidget):
             return
         self.refresh()
         self._begin_rename(T_AREA, area.name)
+
+    def _add_path(self):
+        if not self._project or not self._scene:
+            return
+        path = get_dispatcher().add_path(120, 80)
+        if path is not None:
+            self.refresh()
+            self._begin_rename(T_PATH, path.name)
 
     def _begin_rename(self, node_type: str, name: str):
         if QTreeWidgetItemIterator is None:

@@ -187,6 +187,7 @@ _REGISTRY: dict[str, tuple[str, str]] = {
     "asset_missing":         ("mdi.circle-outline",          "○"),
     "camera":                ("mdi.video",                   "▰"),
     "area":                  ("mdi.vector-square",           "▭"),
+    "path":                  ("mdi.vector-polyline",         "·"),
     # Sprite Editor — directions
     "dir_n":                 ("mdi.arrow-up",                "↑"),
     "dir_ne":                ("mdi.arrow-top-right",         "↗"),

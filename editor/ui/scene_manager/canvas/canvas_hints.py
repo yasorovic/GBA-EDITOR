@@ -8,6 +8,7 @@ _TITLES = {
     "select": "cvtool.select",
     "add": "cvtool.add_actor",
     "add_area": "cvtool.add_area",
+    "add_path": "cvtool.add_path",
     "erase": "cvtool.eraser",
     "paint_brush": "cvtool.surface_painting",
     "paint_rect": "cvtool.surface_painting",
@@ -37,6 +38,8 @@ def _tool_rows(tool: str) -> list:
         return [(mouse("left_click"), "hints.scene.place_actor")]
     if tool == "add_area":
         return [(mouse("left_click"), "hints.scene.place_area")]
+    if tool == "add_path":
+        return [(mouse("left_click"), "hints.scene.place_path")]
     if tool == "erase":
         return [(mouse("left_click"), "hints.scene.erase_actor")]
     if tool in ("paint_brush", "paint_rect", "paint_fill"):

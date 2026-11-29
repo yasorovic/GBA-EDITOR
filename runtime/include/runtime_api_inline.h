@@ -28,14 +28,13 @@
 
 /* Globaux définis dans main.c, visibles par tous les scripts */
 extern Actor g_actors[];
-/* Les Paths sont des points de scène immuables en ROM, plus une origine Q8
-   éventuellement recomposée depuis un acteur parent. La progression n'est PAS
+/* Les Paths sont des points de scène immuables en ROM, plus une origine Q8 fixe.
+   La progression n'est PAS
    sur le Path : elle est propre à chaque acteur qui le suit. */
 typedef struct {
     int x, y;
     const Vec2* points;
     u8 count, mode;
-    u16 parent;                 /* slot + 1, 0 sans parent */
 } Path;
 typedef struct {
     u16 gen;
@@ -1432,11 +1431,6 @@ static inline Vec2 path_point(int h, int index) {
     Path* p = _path_of(h);
     if (!p || index < 1 || index > p->count) return (Vec2){0, 0};
     int x = p->x, y = p->y;
-    if (p->parent) {
-        Actor* parent = &g_actors[p->parent - 1];
-        if (!parent->active || !parent->alive) return (Vec2){0, 0};
-        x += parent->x; y += parent->y;
-    }
     return (Vec2){(x >> 8) + p->points[index - 1].x, (y >> 8) + p->points[index - 1].y};
 }
 /* Une arrivée est signalée une fois, sur la frame qui atteint le point. Si la

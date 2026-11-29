@@ -510,16 +510,12 @@ def _check_paths(ctx: ValidationContext, scene):
     tiennent dans un compteur u8 : le build doit refuser les deux cas ambigus."""
     from codegen.c_names import sym as c_sym
     seen: dict[str, str] = {}
-    actor_names = {actor.name for actor in scene.actors}
     for path in scene.paths:
         symbol = c_sym(path.name)
         if symbol in seen:
             ctx.warn(path, f"Paths \"{seen[symbol]}\" and \"{path.name}\" share the C symbol `{symbol}` in scene "
                            f"'{scene.name}'. Rename one of them.")
         seen.setdefault(symbol, path.name)
-        if path.parent and path.parent not in actor_names:
-            ctx.error(path, f"Path \"{path.name}\" has parent \"{path.parent}\", which is not an actor of this scene. "
-                            "A parent is chosen within the same scene.")
         if not path.points:
             ctx.warn(path, f"Path \"{path.name}\" has no waypoint.")
         if len(path.points) > 255:

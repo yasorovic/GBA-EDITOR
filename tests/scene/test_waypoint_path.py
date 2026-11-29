@@ -3,6 +3,7 @@ from core.models.scene import Scene
 from core.models.waypoint_path import (
     PATH_LOOP, PATH_ONCE, PATH_PING_PONG, WaypointPath,
 )
+from codegen.runtime_codegen.waypoint_paths import path_data_lines, path_init_lines
 
 
 def test_le_path_garde_son_origine_ses_points_et_son_mode():
@@ -21,11 +22,21 @@ def test_un_path_sans_mode_garde_le_bouclage_comme_defaut():
 
 
 def test_la_scene_serialize_ses_paths_comme_des_membres():
-    scene = Scene(name="Quai", paths=[WaypointPath(name="Bateau", mode=PATH_ONCE,
-                                                      parent="Navire")])
+    scene = Scene(name="Quai", paths=[WaypointPath(name="Bateau", mode=PATH_ONCE)])
     loaded = Scene.from_dict(scene.to_dict())
 
     assert len(loaded.paths) == 1
-    assert loaded.paths[0].parent == "Navire"
+    assert "parent" not in loaded.paths[0].to_dict()
     assert loaded.paths[0].mode == PATH_ONCE
     assert loaded.paths[0].id
+
+
+def test_un_ancien_parent_est_ignore_et_le_chemin_reste_en_monde():
+    path = WaypointPath.from_dict({"name": "Route", "parent": "Navire",
+                                   "x": 48, "y": 64, "points": [[-8, 0]]})
+    scene = Scene(name="Quai", paths=[path])
+
+    assert "parent" not in path.to_dict()
+    assert "{12288, 16384, g_path_points_Quai_0, 1, 1}" in "\n".join(
+        path_init_lines(scene, [], 0))
+    assert "{-8, 0}" in "\n".join(path_data_lines(scene))

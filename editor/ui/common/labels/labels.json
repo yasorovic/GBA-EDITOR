@@ -1,5 +1,18 @@
 {
   "labels": {
+    "common.path": { "text": "Path" },
+    "cvtool.add_path": { "text": "Add path" },
+    "cvtool.add_path_tip": { "text": "A click on the canvas places a path in the scene." },
+    "hints.scene.place_path": { "text": "Place a path" },
+    "scttree.filter_paths": { "text": "Paths" },
+    "pathinsp.origin_x": { "text": "Origin X" },
+    "pathinsp.origin_y": { "text": "Origin Y" },
+    "pathinsp.mode": { "text": "Playback" },
+    "pathinsp.points": { "text": "Waypoints (local coordinates)" },
+    "pathinsp.add_point": { "text": "Add waypoint" },
+    "pathinsp.once": { "text": "Once" },
+    "pathinsp.loop": { "text": "Loop" },
+    "pathinsp.ping_pong": { "text": "Ping pong" },
     "scenelibrary.activate_scene_tip": { "text": "Clicking the icon or middle-clicking the row opens this scene in the canvas. Clicking the name selects it for inspection." },
     "txtentry.collapse": { "text": "Collapse text field" },
     "common.copied": { "text": "Copied" },

@@ -238,7 +238,6 @@ class CommandDispatcher(EventEmitter):
             names |= actor_descendant_names(scene.actors, a.name)
         victims = [a for a in scene.actors if a.name in names]
         followers = area_descendants(scene.areas, names)
-        path_followers = [path for path in scene.paths if path.parent in names]
 
         def persist():
             get_bus().clear()
@@ -251,8 +250,6 @@ class CommandDispatcher(EventEmitter):
         cmds = [RemoveListItemsCmd(scene.actors, victims, label=label)]
         if followers:
             cmds.append(RemoveListItemsCmd(scene.areas, followers, label=label))
-        if path_followers:
-            cmds.append(RemoveListItemsCmd(scene.paths, path_followers, label=label))
         get_history().push(RefreshAfterCmd(MacroCmd(cmds, label), persist))
         self._emit("status_message", f"Deleted actor: {victims[0].name}" if n == 1 and not m else label)
 
@@ -517,15 +514,6 @@ class CommandDispatcher(EventEmitter):
                                        persist_fn=self.persist_paths))
         return True
 
-    def set_path_parent(self, path: WaypointPath, parent: Optional[str]) -> bool:
-        from core.history import SetFieldCmd
-        scene = self._project.active_scene if self._project else None
-        if scene is None or path.parent == parent or (parent and parent not in {a.name for a in scene.actors}):
-            return False
-        get_history().push(SetFieldCmd(path, "parent", path.parent, parent, label=f"{path.name}.parent",
-                                       persist_fn=self.persist_paths))
-        return True
-
     def delete_paths(self, paths: list):
         from core.history import RemoveListItemsCmd
         if not self._project or not self._project.active_scene:
@@ -541,6 +529,28 @@ class CommandDispatcher(EventEmitter):
 
         get_history().push(RemoveListItemsCmd(scene.paths, victims, persist_fn=persist,
                                                label=f"Deleted {len(victims)} path(s)"))
+
+    def duplicate_paths(self, paths: list, dx: int = 8, dy: int = 8) -> list:
+        from core.history import AddListItemsCmd
+        scene = self._project.active_scene if self._project else None
+        if scene is None:
+            return []
+        taken = {path.name for path in scene.paths}
+        copies = []
+        for path in paths:
+            if not any(item is path for item in scene.paths):
+                continue
+            duplicate = copy.deepcopy(path)
+            duplicate.id = ""
+            duplicate.name = unique_name(path.name, taken)
+            taken.add(duplicate.name)
+            duplicate.x += dx
+            duplicate.y += dy
+            copies.append(duplicate)
+        if copies:
+            get_history().push(AddListItemsCmd(scene.paths, copies, persist_fn=self.persist_paths,
+                                               label=f"Duplicated {len(copies)} path(s)"))
+        return copies
 
     def persist_paths(self):
         self._save_scene()

@@ -365,6 +365,12 @@ def infer_vec_type(expr, local_types: dict[str, Optional[str]],
         return api.ret if (api and api.ret in VEC_CONSTRUCTORS) else None
 
     if isinstance(expr, ExprInvoke):
+        receiver = ((ref_types or {}).get(expr.obj.name) if isinstance(expr.obj, ExprName)
+                    else infer_ref_type(expr.obj, ref_kinds, ref_types))
+        if receiver:
+            found = ref_member(receiver, expr.method, ":")
+            if found and found[1].ret in VEC_CONSTRUCTORS:
+                return found[1].ret
         api = RUNTIME_API.get(f"{REF_ACTOR}:{expr.method}")
         return api.ret if (api and api.ret in VEC_CONSTRUCTORS) else None
 

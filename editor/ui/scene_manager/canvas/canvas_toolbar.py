@@ -44,6 +44,7 @@ class FloatingToolbar(QFrame):
     _ADD_MODES = [
         ("add", "tool_add", 'cvtool.add_actor', 'cvtool.add_actor_tip'),
         ("add_area", "area", 'cvtool.add_area', 'cvtool.add_area_tip'),
+        ("add_path", "path", 'cvtool.add_path', 'cvtool.add_path_tip'),
     ]
 
     # Sous-outils inpainting de scène — (id, icon_key, label, tooltip)
@@ -343,7 +344,7 @@ class FloatingToolbar(QFrame):
         for tid, btn in self._btns.items():
             btn.setChecked(
                 tid == tool
-                or (tid == "add" and tool == "add_area")
+                or (tid == "add" and tool in ("add_area", "add_path"))
                 or (tid == "paint_btn" and tool.startswith("paint_"))
                 or (tid == "ui_btn" and tool.startswith("ui_"))
             )

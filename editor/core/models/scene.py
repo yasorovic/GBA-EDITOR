@@ -737,7 +737,7 @@ class Scene(Resource):
     # Zones de jeu posées dans cette scène (cf. Area). Liste vide = aucune.
     areas: list = field(default_factory=list)  # list[Area]
     # Itinéraires posés dans cette scène. Les points sont locaux à leur
-    # origine, et peuvent suivre un acteur parent (cf. WaypointPath).
+    # origine fixe dans le monde (cf. WaypointPath).
     paths: list = field(default_factory=list)  # list[WaypointPath]
     scroll_h: bool = True  # défilement horizontal activé (mode "follow")
     scroll_v: bool = True  # défilement vertical activé (mode "follow") — par défaut pour une NOUVELLE scène ; un fichier sans la clé reste à False (cf. from_dict)

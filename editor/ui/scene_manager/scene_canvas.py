@@ -19,6 +19,7 @@ from core.command_dispatcher import get_dispatcher
 from core.keybindings import get_keybindings
 from core.models.components import displayed_sprite_component
 from core.models.scene import Actor, Area
+from core.models.waypoint_path import WaypointPath
 from core.project import Project
 from core.sprite_compose import compose_frame_image
 from core.models.gba_color import quantize_preview
@@ -45,6 +46,7 @@ from ui.scene_manager.canvas.canvas_items import (
     ActorBoxOverlay, AreaItem, GuideLine, CollisionOverlay, hw_layer_z,
     make_placeholder_pixmap, grid_value_text,
 )
+from ui.scene_manager.canvas.path_item import PathItem
 # Item de zone d'interface — extrait (A3, sous-package canvas/).
 from ui.scene_manager.canvas.canvas_region_item import UIRegionItem
 # Scène graphique — extraite (A3, sous-package canvas/).
@@ -781,8 +783,9 @@ class SceneEditor(QWidget):
         confondus (même portée que Ctrl+D, Alt+glisser et Ctrl+C/V)."""
         actors = [it.scene_sprite for it in self._selected_sprite_items()]
         areas = self._selected_areas()
+        paths = [it.path for it in self._gba_scene.selectedItems() if isinstance(it, PathItem)]
         elements = [it._region for it in self._selected_ui_items()]
-        if not actors and not areas and not elements:
+        if not actors and not areas and not paths and not elements:
             return
         # Vider le bus AVANT la suppression : la persistance des zones réémet
         # la sélection courante vers l'inspecteur, qui rechargerait un élément
@@ -790,9 +793,10 @@ class SceneEditor(QWidget):
         get_bus().clear()
         get_dispatcher().delete_actors(actors)
         get_dispatcher().delete_areas(areas)
+        get_dispatcher().delete_paths(paths)
         gone = self._ui_region_ctrl.delete_elements(elements)
-        n = len(actors) + len(areas) + len(elements)
-        if gone or actors or areas:
+        n = len(actors) + len(areas) + len(paths) + len(elements)
+        if gone or actors or areas or paths:
             get_dispatcher().status(label('scncanvas.deleted_elements', n=n))
 
     def _shortcut_duplicate(self):
@@ -805,14 +809,16 @@ class SceneEditor(QWidget):
         """Duplique la sélection courante, décalée de (dx, dy)."""
         actors = [it.scene_sprite for it in self._selected_sprite_items()]
         areas = self._selected_areas()
+        paths = [it.path for it in self._gba_scene.selectedItems() if isinstance(it, PathItem)]
         elements = [it._region for it in self._selected_ui_items()]
-        if not actors and not areas and not elements:
+        if not actors and not areas and not paths and not elements:
             return
         # Créer puis sélectionner les copies ne doit pas déplacer la vue.
         hbar = self._gba_view.horizontalScrollBar()
         vbar = self._gba_view.verticalScrollBar()
         scroll = (hbar.value(), vbar.value())
         new_actors, new_areas = get_dispatcher().duplicate_scene_members(actors, areas, dx, dy)
+        new_paths = get_dispatcher().duplicate_paths(paths, dx, dy)
         # Une zone en cible BG s'écrit dans une tilemap : son origine ne peut
         # pas tomber entre deux tuiles, donc décalage aimanté.
         edx, edy = _tile_snap(dx), _tile_snap(dy)
@@ -821,7 +827,7 @@ class SceneEditor(QWidget):
             # l'original, donc invisible. Un cran de grille, comme au Ctrl+D.
             edx = edy = 8
         new_elements = self._ui_region_ctrl.duplicate_elements(elements, edx, edy)
-        self._select_copies(new_actors, new_elements, 'scncanvas.duplicated_elements', new_areas)
+        self._select_copies(new_actors, new_elements, 'scncanvas.duplicated_elements', new_areas, new_paths)
         hbar.setValue(scroll[0])
         vbar.setValue(scroll[1])
 
@@ -858,14 +864,14 @@ class SceneEditor(QWidget):
             _clipboard.ui_groups, _tile_snap(d), _tile_snap(d))
         self._select_copies(new_actors, new_elements, 'scncanvas.pasted_elements', new_areas)
 
-    def _select_copies(self, actors: list, elements: list, verb: str, areas: list = ()):
+    def _select_copies(self, actors: list, elements: list, verb: str, areas: list = (), paths: list = ()):
         """Donne la sélection aux copies fraîches : c'est sur elles que porte le
         geste suivant, jamais sur les originaux.
 
         Signaux tus pendant la bascule — chaque setSelected() ferait transiter
         le bus par un état « plus rien de sélectionné » que l'inspecteur
         traduirait par un retour à l'aperçu."""
-        if not actors and not elements and not areas:
+        if not actors and not elements and not areas and not paths:
             return
         self._gba_scene.blockSignals(True)
         for item in self._gba_scene.selectedItems():
@@ -879,6 +885,11 @@ class SceneEditor(QWidget):
                 first = first or it
         for area in areas:
             it = self._item_for_selection(area)
+            if it is not None:
+                it.setSelected(True)
+                first = first or it
+        for path in paths:
+            it = self._item_for_selection(path)
             if it is not None:
                 it.setSelected(True)
                 first = first or it
@@ -897,6 +908,8 @@ class SceneEditor(QWidget):
                 get_bus().select(first.scene_sprite)
             elif isinstance(first, AreaItem):
                 get_bus().select(first.area)
+            elif isinstance(first, PathItem):
+                get_bus().select(first.path)
             else:
                 from core.selection_bus import UIRegionSelection
                 get_bus().select(UIRegionSelection(first._layout, first._region))
@@ -1025,7 +1038,7 @@ class SceneEditor(QWidget):
 
     def _on_tool_changed(self, tool_id: str):
         from ui.scene_manager.canvas_tools import (
-            AddActorTool, AddAreaTool, CollisionSlopeTool, EraseTool, SelectTool)
+            AddActorTool, AddAreaTool, AddPathTool, CollisionSlopeTool, EraseTool, SelectTool)
 
         if not tool_id.startswith("paint_"):
             self._gba_scene.grid_overlay.setVisible(False)
@@ -1082,6 +1095,8 @@ class SceneEditor(QWidget):
                 self._gba_view.set_tool(AddActorTool(self._gba_view))
             case "add_area":
                 self._gba_view.set_tool(AddAreaTool(self._gba_view))
+            case "add_path":
+                self._gba_view.set_tool(AddPathTool(self._gba_view))
             case "erase":
                 self._gba_view.set_tool(EraseTool(self._gba_view))
             case t if t.startswith("ui_"):
@@ -1501,6 +1516,7 @@ class SceneEditor(QWidget):
             if item.isSelected()
         }
         prev_selected_areas = {id(it.area) for it in self._gba_scene._area_items if it.isSelected()}
+        prev_selected_paths = {id(it.path) for it in self._gba_scene._path_items if it.isSelected()}
         # Bloquer les signaux AVANT clear pour que selectionChanged ne fire pas
         # pendant le rebuild et ne vide pas l'inspector via get_bus().clear()
         self._raw_sprite.clear()     # un acteur devenu repère (sprite retiré) ne doit pas retrouver son ancienne image
@@ -1600,6 +1616,7 @@ class SceneEditor(QWidget):
             if id(item.scene_sprite) in prev_selected_ids:
                 item.setSelected(True)
         self._reload_areas(prev_selected_areas)
+        self._gba_scene.set_paths(self._project.active_scene.paths, prev_selected_paths)
         self._gba_scene.blockSignals(False)
         self._apply_editor_visibility()
 
@@ -1716,6 +1733,8 @@ class SceneEditor(QWidget):
                 get_bus().select(target.scene_sprite)
         elif isinstance(target, AreaItem):
             get_bus().select(target.area)
+        elif isinstance(target, PathItem):
+            get_bus().select(target.path)
         elif isinstance(target, UIRegionItem):
             from core.selection_bus import UIRegionSelection
             get_bus().select(UIRegionSelection(target._layout, target._region))
@@ -1730,6 +1749,8 @@ class SceneEditor(QWidget):
             return self._find_item(obj)
         if isinstance(obj, Area):
             return next((it for it in self._gba_scene._area_items if it.area is obj), None)
+        if isinstance(obj, WaypointPath):
+            return next((it for it in self._gba_scene._path_items if it.path is obj), None)
         if isinstance(obj, UIRegionSelection):
             for it in self._gba_scene._ui_region_items:
                 if it._region is obj.region:
@@ -1789,6 +1810,11 @@ class SceneEditor(QWidget):
                 item.setSelected(True)
                 self._reveal(item)
         elif isinstance(obj, Area):
+            item = self._item_for_selection(obj)
+            if item:
+                item.setSelected(True)
+                self._reveal(item)
+        elif isinstance(obj, WaypointPath):
             item = self._item_for_selection(obj)
             if item:
                 item.setSelected(True)

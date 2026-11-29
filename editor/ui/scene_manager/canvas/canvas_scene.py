@@ -19,6 +19,7 @@ from ui.scene_manager.canvas.canvas_items import (
     ActorBoxOverlay, AreaItem, GuideLine, MaskablePixmapItem, hw_layer_z,
 )
 from ui.scene_manager.canvas.canvas_region_item import UIRegionItem
+from ui.scene_manager.canvas.path_item import PathItem
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
@@ -37,6 +38,7 @@ class GBAScene(QGraphicsScene):
         self._bg_items: list[Optional[QGraphicsPixmapItem]] = [None] * 4
         self._sprite_items: list[SpriteItem] = []
         self._area_items: list[AreaItem] = []
+        self._path_items: list[PathItem] = []
         self._grid_item: Optional[GridItem] = None
         self._border: Optional[ScreenBezelItem] = None
         self._backdrop: Optional[QGraphicsRectItem] = None
@@ -111,7 +113,7 @@ class GBAScene(QGraphicsScene):
             selected = self.selectedItems()
         except RuntimeError:      # scène Qt détruite en cours de rebuild
             return []
-        return [it for it in selected if isinstance(it, (SpriteItem, AreaItem, UIRegionItem))]
+        return [it for it in selected if isinstance(it, (SpriteItem, AreaItem, PathItem, UIRegionItem))]
 
     @property
     def active_item(self):
@@ -516,6 +518,17 @@ class GBAScene(QGraphicsScene):
         for item in self._area_items:
             self.removeItem(item)
         self._area_items.clear()
+
+    def set_paths(self, paths, selected_ids=()):
+        for item in self._path_items:
+            self.removeItem(item)
+        self._path_items.clear()
+        for path in paths:
+            item = PathItem(path)
+            self.addItem(item)
+            self._path_items.append(item)
+            if id(path) in selected_ids:
+                item.setSelected(True)
 
     # ── Zones de texte ────────────────────────────────────────────
 

@@ -1,13 +1,10 @@
 """WaypointPath - un itinéraire de points posé dans une scène.
 
-Les points restent locaux à l'origine du Path. Sans parent, cette origine est
-dans le monde. Avec un acteur parent, elle est recomposée avec cet acteur au
-runtime, comme une Area : le même itinéraire peut alors voyager avec lui.
+Les points restent locaux à une origine fixe dans le monde.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from core.models.scene_member import SceneMember
 
@@ -35,7 +32,6 @@ class WaypointPath(SceneMember):
     y: int = 80
     points: list = field(default_factory=lambda: [(-16, 0), (16, 0)])
     mode: str = PATH_LOOP
-    parent: Optional[str] = None
     notes: str = ""
 
     def __post_init__(self):
@@ -51,7 +47,6 @@ class WaypointPath(SceneMember):
             "y": self.y,
             "points": [{"x": x, "y": y} for x, y in self.points],
             **({"mode": self.mode} if self.mode != PATH_LOOP else {}),
-            **({"parent": self.parent} if self.parent else {}),
             "notes": self.notes,
         }
 
@@ -63,7 +58,6 @@ class WaypointPath(SceneMember):
             y=data.get("y", 80),
             points=data.get("points", []),
             mode=str(data.get("mode", PATH_LOOP)),
-            parent=data.get("parent") or None,
             notes=str(data.get("notes", "")),
         )
         path.read_member_header(data)

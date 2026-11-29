@@ -176,6 +176,23 @@ class AddAreaTool(BaseTool):
             self._preview.setVisible(False)
 
 
+class AddPathTool(BaseTool):
+    """Pose l'origine d'un chemin de scène au clic."""
+
+    def activate(self):
+        self._view.setDragMode(QGraphicsView.DragMode.NoDrag)
+        self._view.setCursor(Qt.CursorShape.CrossCursor)
+
+    def deactivate(self):
+        self._view.unsetCursor()
+
+    def on_press(self, pos: QPointF, e) -> bool:
+        from core.command_dispatcher import get_dispatcher
+        get_dispatcher().add_path(round(pos.x()), round(pos.y()))
+        self._view.placement_done.emit()
+        return True
+
+
 # ──────────────────────────────────────────────────────────────────
 #  Sélection / déplacement (comportement Qt par défaut)
 # ──────────────────────────────────────────────────────────────────

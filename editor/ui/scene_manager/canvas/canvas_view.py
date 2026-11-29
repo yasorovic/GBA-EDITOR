@@ -17,6 +17,7 @@ from ui.scene_manager.canvas.canvas_const import GBA_W, GBA_H
 from ui.scene_manager.canvas.canvas_alt_duplicate import AltDuplicateGesture
 from ui.scene_manager.canvas.canvas_scene import GBAScene
 from ui.scene_manager.canvas.canvas_items import AreaItem, SpriteItem, CollisionOverlay, SnapPreviewItem
+from ui.scene_manager.canvas.path_item import PathItem
 from ui.scene_manager.canvas.canvas_region_item import UIRegionItem
 from PyQt6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRectF, QSizeF, Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QCursor, QDrag, QMouseEvent, QPainter, QPainterPath, QPen, QPolygonF, QTransform, QWheelEvent
@@ -466,7 +467,7 @@ class GBAView(GridBackdropViewMixin, QGraphicsView):
         """Premier item éligible à la multi-sélection sous la position :
         acteur, Area ou zone de texte."""
         for it in self.scene().items(scene_pos):
-            if isinstance(it, (SpriteItem, AreaItem, UIRegionItem)):
+            if isinstance(it, (SpriteItem, AreaItem, PathItem, UIRegionItem)):
                 return it
         return None
 
