@@ -54,6 +54,14 @@ Le comportement d'un personnage de plateforme : tomber, marcher, sauter.
 
 Suivre un acteur dans une scène plus grande que l'écran.
 :::
+
+:::{grid-item-card} Chemins de points
+:link: chemins
+:link-type: doc
+:class-card: backstage-card backstage-card-purple
+
+Poser une route nommée dans la scène et la faire suivre par un acteur.
+:::
 ::::
 
 ```{toctree}
@@ -66,4 +74,5 @@ Types de tuile de collision <types-de-tuile-collision>
 Gravité et saut <gravite-saut>
 Corps physiques <corps-physiques>
 Caméra <camera>
+Chemins de points <chemins>
 ```

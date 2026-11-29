@@ -54,6 +54,22 @@ Projectiles et effets : le pool et `actor:spawn`.
 
 Portes, pièges et déclencheurs : une zone qui prévient les scripts.
 :::
+
+:::{grid-item-card} Poursuite et navigation
+:link: poursuite
+:link-type: doc
+:class-card: backstage-card backstage-card-teal
+
+Faire poursuivre le joueur en contournant les murs, voir sa cible, suivre un terrain à coûts.
+:::
+
+:::{grid-item-card} Signaux
+:link: signaux
+:link-type: doc
+:class-card: backstage-card backstage-card-teal
+
+Coordonner des acteurs sans qu'ils s'appellent : un levier ouvre une porte, une séquence en attend une autre.
+:::
 ::::
 
 ```{toctree}
@@ -66,4 +82,6 @@ Machines d'état <etats>
 Santé et dégâts <sante-degats>
 Créer des acteurs pendant le jeu <acteurs-au-vol>
 Zones de jeu (Area) <zones-area>
+Poursuite et navigation <poursuite>
+Signaux <signaux>
 ```
