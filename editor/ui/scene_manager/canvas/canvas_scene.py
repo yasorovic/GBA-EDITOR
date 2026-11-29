@@ -524,7 +524,7 @@ class GBAScene(QGraphicsScene):
             self.removeItem(item)
         self._path_items.clear()
         for path in paths:
-            item = PathItem(path)
+            item = PathItem(path, snap=self._snap)
             self.addItem(item)
             self._path_items.append(item)
             if id(path) in selected_ids:
@@ -614,6 +614,8 @@ class GBAScene(QGraphicsScene):
             item.set_snap(snap)
         for item in self._area_items:
             item.snap = snap
+        for item in self._path_items:
+            item.set_snap(snap)
 
     # ── Grille ────────────────────────────────────────────────────
 

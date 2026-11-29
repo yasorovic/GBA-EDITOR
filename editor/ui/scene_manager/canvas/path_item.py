@@ -8,15 +8,30 @@ from core.history import SetFieldCmd, get_history
 
 
 class PathItem(QGraphicsItem):
-    def __init__(self, path):
+    def __init__(self, path, snap: bool = False):
         super().__init__()
         self.path = path
+        self.snap = snap
         self._preview = None
         self._drag_index = None
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setZValue(159)
         self.setPos(path.x, path.y)
         self.setToolTip(path.name)
+
+    def set_snap(self, snap: bool):
+        self.snap = snap
+
+    def _snap_local(self, lx, ly) -> tuple[int, int]:
+        """Point en coordonnées LOCALES aimanté, ou simplement arrondi au pixel.
+
+        L'aimantation porte sur la position MONDE (origine + local) : une
+        poignée tombe sur la grille 8 px visible, quelle que soit l'origine du
+        chemin, qui peut elle-même être hors grille."""
+        if not self.snap:
+            return round(lx), round(ly)
+        ox, oy = self.path.x, self.path.y
+        return round((ox + lx) / 8) * 8 - ox, round((oy + ly) / 8) * 8 - oy
 
     def _points(self):
         return self._preview if self._preview is not None else self.path.points
@@ -79,7 +94,7 @@ class PathItem(QGraphicsItem):
                 if len(points) >= 255:
                     event.accept()
                     return
-                points.append((round(event.pos().x()), round(event.pos().y())))
+                points.append(self._snap_local(event.pos().x(), event.pos().y()))
             self._commit_points(points)
             event.accept()
             return
@@ -96,7 +111,7 @@ class PathItem(QGraphicsItem):
             super().mouseMoveEvent(event)
             return
         self.prepareGeometryChange()
-        self._preview[self._drag_index] = (round(event.pos().x()), round(event.pos().y()))
+        self._preview[self._drag_index] = self._snap_local(event.pos().x(), event.pos().y())
         self.update()
 
     def mouseReleaseEvent(self, event):

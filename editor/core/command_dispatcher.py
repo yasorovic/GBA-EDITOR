@@ -531,14 +531,27 @@ class CommandDispatcher(EventEmitter):
                                                label=f"Deleted {len(victims)} path(s)"))
 
     def duplicate_paths(self, paths: list, dx: int = 8, dy: int = 8) -> list:
+        """Duplique des chemins de la scène active. La source DOIT lui
+        appartenir (geste Ctrl+D / Alt+glisser sur une sélection vivante)."""
+        return self._add_path_copies(paths, dx, dy, "Duplicated", require_member=True)
+
+    def paste_paths(self, paths: list, dx: int = 0, dy: int = 0) -> list:
+        """Colle des chemins venus du presse-papier dans la scène active.
+
+        Comme pour les actors, l'appartenance à la scène n'est pas exigée :
+        la source a pu être copiée dans une AUTRE scène (voire supprimée)."""
+        return self._add_path_copies(paths, dx, dy, "Pasted", require_member=False)
+
+    def _add_path_copies(self, sources: list, dx: int, dy: int, verb: str,
+                         require_member: bool) -> list:
         from core.history import AddListItemsCmd
         scene = self._project.active_scene if self._project else None
         if scene is None:
             return []
         taken = {path.name for path in scene.paths}
         copies = []
-        for path in paths:
-            if not any(item is path for item in scene.paths):
+        for path in sources:
+            if require_member and not any(item is path for item in scene.paths):
                 continue
             duplicate = copy.deepcopy(path)
             duplicate.id = ""
@@ -549,7 +562,7 @@ class CommandDispatcher(EventEmitter):
             copies.append(duplicate)
         if copies:
             get_history().push(AddListItemsCmd(scene.paths, copies, persist_fn=self.persist_paths,
-                                               label=f"Duplicated {len(copies)} path(s)"))
+                                               label=f"{verb} {len(copies)} path(s)"))
         return copies
 
     def persist_paths(self):

@@ -838,16 +838,17 @@ class SceneEditor(QWidget):
         à côté puis raccourci) perdrait sinon ce qu'on s'apprêtait à coller."""
         actors = [it.scene_sprite for it in self._selected_sprite_items()]
         areas = self._selected_areas()
+        paths = [it.path for it in self._gba_scene.selectedItems() if isinstance(it, PathItem)]
         elements = [it._region for it in self._selected_ui_items()]
-        if not actors and not areas and not elements:
+        if not actors and not areas and not paths and not elements:
             return
         # Même règle qu'à la duplication : un élément dont un ancêtre est du
         # lot voyage dans le sous-arbre de celui-ci, pas en double. Chaque nœud
         # `Interface` touché est traité à part (v0.25).
         groups = self._ui_region_ctrl.copy_groups(elements)
         scene = self._project.active_scene if self._project else None
-        _clipboard.take(actors, areas, groups, getattr(scene, "name", ""))
-        n = len(actors) + len(areas) + len(groups)
+        _clipboard.take(actors, areas, groups, getattr(scene, "name", ""), paths)
+        n = len(actors) + len(areas) + len(groups) + len(paths)
         get_dispatcher().status(
             label('scncanvas.copied_elements', n=n))
 
@@ -860,9 +861,10 @@ class SceneEditor(QWidget):
         d = _clipboard.paste_offset(getattr(scene, "name", ""))
         new_actors = get_dispatcher().paste_actors(_clipboard.actors, d, d)
         new_areas = get_dispatcher().paste_areas(_clipboard.areas, d, d)
+        new_paths = get_dispatcher().paste_paths(_clipboard.paths, d, d)
         new_elements = self._ui_region_ctrl.paste_elements(
             _clipboard.ui_groups, _tile_snap(d), _tile_snap(d))
-        self._select_copies(new_actors, new_elements, 'scncanvas.pasted_elements', new_areas)
+        self._select_copies(new_actors, new_elements, 'scncanvas.pasted_elements', new_areas, new_paths)
 
     def _select_copies(self, actors: list, elements: list, verb: str, areas: list = (), paths: list = ()):
         """Donne la sélection aux copies fraîches : c'est sur elles que porte le
@@ -913,7 +915,7 @@ class SceneEditor(QWidget):
             else:
                 from core.selection_bus import UIRegionSelection
                 get_bus().select(UIRegionSelection(first._layout, first._region))
-        n = len(actors) + len(areas) + len(elements)
+        n = len(actors) + len(areas) + len(elements) + len(paths)
         get_dispatcher().status(label(verb, n=n))
 
     def _shortcut_nudge(self, dx: int, dy: int):
