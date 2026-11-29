@@ -783,9 +783,12 @@ class SceneEditor(QWidget):
         confondus (même portée que Ctrl+D, Alt+glisser et Ctrl+C/V)."""
         actors = [it.scene_sprite for it in self._selected_sprite_items()]
         areas = self._selected_areas()
-        paths = [it.path for it in self._gba_scene.selectedItems() if isinstance(it, PathItem)]
+        path_items = [it for it in self._gba_scene.selectedItems() if isinstance(it, PathItem)]
+        # Suppr retire les points visés d'un chemin ; sans point visé, le chemin entier.
+        point_items = [it for it in path_items if it.has_selected_points]
+        paths = [it.path for it in path_items if not it.has_selected_points]
         elements = [it._region for it in self._selected_ui_items()]
-        if not actors and not areas and not paths and not elements:
+        if not actors and not areas and not paths and not point_items and not elements:
             return
         # Vider le bus AVANT la suppression : la persistance des zones réémet
         # la sélection courante vers l'inspecteur, qui rechargerait un élément
@@ -794,10 +797,13 @@ class SceneEditor(QWidget):
         get_dispatcher().delete_actors(actors)
         get_dispatcher().delete_areas(areas)
         get_dispatcher().delete_paths(paths)
+        points_gone = sum(it.delete_selected_points() for it in point_items)
         gone = self._ui_region_ctrl.delete_elements(elements)
         n = len(actors) + len(areas) + len(paths) + len(elements)
         if gone or actors or areas or paths:
             get_dispatcher().status(label('scncanvas.deleted_elements', n=n))
+        elif points_gone:
+            get_dispatcher().status(label('scncanvas.deleted_points', n=points_gone))
 
     def _shortcut_duplicate(self):
         self._duplicate_selection(8, 8)

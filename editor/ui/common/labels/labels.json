@@ -4511,6 +4511,10 @@
       "singular": "Deleted {n} element",
       "plural": "Deleted {n} elements"
     },
+    "scncanvas.deleted_points": {
+      "singular": "Deleted {n} path point",
+      "plural": "Deleted {n} path points"
+    },
     "scncanvas.copied_elements": {
       "singular": "Copied {n} element",
       "plural": "Copied {n} elements"

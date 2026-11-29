@@ -6,6 +6,8 @@ from PyQt6.QtWidgets import QGraphicsItem
 from core.command_dispatcher import get_dispatcher
 from core.history import SetFieldCmd, get_history
 
+_MULTI = Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier
+
 
 class PathItem(QGraphicsItem):
     def __init__(self, path, snap: bool = False):
@@ -14,6 +16,7 @@ class PathItem(QGraphicsItem):
         self.snap = snap
         self._preview = None
         self._drag_index = None
+        self._selected_points: set[int] = set()  # points visés par Suppr ; vide = la chaîne entière
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setZValue(159)
         self.setPos(path.x, path.y)
@@ -21,6 +24,31 @@ class PathItem(QGraphicsItem):
 
     def set_snap(self, snap: bool):
         self.snap = snap
+
+    # ── Sélection de points ───────────────────────────────────────
+    @property
+    def has_selected_points(self) -> bool:
+        return bool(self._selected_points)
+
+    def _set_point_selection(self, index: int, additive: bool):
+        """Un clic simple isole le point ; Shift/Ctrl l'ajoute ou le retire."""
+        if additive:
+            self._selected_points ^= {index}
+        else:
+            self._selected_points = {index}
+
+    def _points_after_delete(self) -> list:
+        return [p for i, p in enumerate(self.path.points) if i not in self._selected_points]
+
+    def delete_selected_points(self) -> int:
+        """Retire les points visés (un seul edit annulable). Rend leur nombre."""
+        if not self._selected_points:
+            return 0
+        removed = len(self._selected_points)
+        self._commit_points(self._points_after_delete())
+        self._selected_points = set()
+        self._drag_index = None
+        return removed
 
     def _snap_local(self, lx, ly) -> tuple[int, int]:
         """Point en coordonnées LOCALES aimanté, ou simplement arrondi au pixel.
@@ -35,6 +63,13 @@ class PathItem(QGraphicsItem):
 
     def _points(self):
         return self._preview if self._preview is not None else self.path.points
+
+    def _handle_at(self, pos):
+        """Index de la poignée sous `pos`, ou None."""
+        for index, (x, y) in enumerate(self.path.points):
+            if abs(pos.x() - x) <= 5 and abs(pos.y() - y) <= 5:
+                return index
+        return None
 
     def _trace(self):
         trace = QPainterPath()
@@ -70,26 +105,37 @@ class PathItem(QGraphicsItem):
         painter.drawPath(self._trace())
         if not self._points():
             painter.drawEllipse(-3, -3, 6, 6)
+        # Le contour (le pen de la ligne) reste sur TOUS les points, comme à
+        # l'origine ; un point visé se distingue par son remplissage vif.
         for index, (x, y) in enumerate(self._points()):
-            painter.setBrush(color if index == self._drag_index else QColor("#26334a"))
+            hit = index == self._drag_index or index in self._selected_points
+            painter.setBrush(color if hit else QColor("#26334a"))
             painter.drawEllipse(x - 3, y - 3, 6, 6)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
-            for index, (x, y) in enumerate(self.path.points):
-                if abs(event.pos().x() - x) <= 5 and abs(event.pos().y() - y) <= 5:
-                    self._drag_index = index
-                    self._preview = list(self.path.points)
-                    break
+            index = self._handle_at(event.pos())
+            if index is not None:
+                # Clic sur une poignée : on gère la sélection du point nous-mêmes
+                # (Qt ne connaît que l'item entier) et on amorce le glisser.
+                self._set_point_selection(index, bool(event.modifiers() & _MULTI))
+                self._drag_index = index
+                self._preview = list(self.path.points)
+                self.setSelected(True)
+                self.update()
+                event.accept()
+                return
+            # Clic sur le tracé, pas une poignée : c'est la chaîne qui est visée.
+            self._selected_points.clear()
+            self.update()
         super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             points = list(self.path.points)
-            for index, (x, y) in enumerate(points):
-                if abs(event.pos().x() - x) <= 5 and abs(event.pos().y() - y) <= 5:
-                    points.pop(index)
-                    break
+            index = self._handle_at(event.pos())
+            if index is not None:
+                points.pop(index)
             else:
                 if len(points) >= 255:
                     event.accept()
