@@ -92,10 +92,11 @@ def test_oam_dynamic_appelle_le_moteur():
 
     lines = "\n".join(affine_oam_lines(7, SpriteShape(), bt=0))
     # Le calcul vit dans le moteur (`oam_write_affine`, un seul exemplaire en IWRAM) : le C émis lui passe l'acteur, son
-    # entrée d'affichage et son cache, la caméra, puis les constantes du sprite (cadre 8x8, tuile 0, 1 tuile par frame,
-    # forme 1, taille 0). La composition elle-même est mesurée par les sondes natives (test_affine_anchor_native).
+    # entrée d'affichage et son cache, la caméra, puis les constantes du sprite (cadre 8x8, base = la FENÊTRE VRAM de
+    # l'entrée `g_vram_base[7]` avec le streaming, 1 tuile par frame, forme 1, taille 0). La composition elle-même est
+    # mesurée par les sondes natives (test_affine_anchor_native).
     assert lines.strip() == ("_oamn=oam_write_affine(&g_actors[7],&g_oam_entries[7],&g_aff_cache[7],_oamn,&_affn,"
-                             "cam_x,cam_y,8,8,0,1,1,0);")
+                             "cam_x,cam_y,8,8,g_vram_base[7],1,1,0);")
     assert "cam_x" not in "\n".join(affine_oam_lines(7, SpriteShape(), bt=0, screen_space=True))
 
 

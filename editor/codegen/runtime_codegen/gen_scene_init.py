@@ -49,6 +49,7 @@ def gen_scene_init(
     obj_text_tile: int = 0,
     emit=None,
     affine_info: dict | None = None,
+    obj_resident_tiles: int = 0,
 ) -> list[str]:
     """Génère void scene_init_{sym}(void) { ... }"""
     sym = c_sym(scene.name)
@@ -90,7 +91,9 @@ def gen_scene_init(
     L += scene_ui_lines(p, scene, sym, sprite_offsets, obj_text_oam, obj_text_tile, emit)
     L += scene_display_lines(p, scene, dispcnt, cam_idx, emit)
     L += _shared_pool_lines(pi, scene_oam_layout(p, scene).type_table_size)
-    L += _placed_actor_lines(p, scene, scene_actors, actor_offset, obj_layout, alay, affine_info)
+    L += _vram_base_table_lines(p, scene, sym, obj_resident_tiles)
+    L += _placed_actor_lines(p, scene, scene_actors, actor_offset, obj_layout, alay, affine_info,
+                             obj_resident_tiles)
     # La hiérarchie, posés comme nés (`g_slot_link`) : la profondeur de la scène, puis le lien des posés qui ont un
     # parent ; une partie de modèle reçoit le sien à son spawn.
     L.append(f"    g_slot_depth = {link_depth(scene_actors, pi)};")
@@ -316,18 +319,9 @@ def _background_lines(p, scene, sym: str, bgi: list[dict], scene_actors: list, s
         L.append(f"    bg_anim_init(g_bganim_{sym}, {len(anims)});")
     if tanims:
         L.append(f"    bg_tileanim_init(g_bgtileanim_{sym}, {len(tanims)});")
-    # Sprites VRAM
-    # Tout résident (marche 3) : chaque apparence de chaque acteur a ses tuiles en VRAM.
-    all_sprites = ([(a, sp) for a, _ in scene_actors for _c, sp in owner_appearances(p, a)]
-                   + (p._prefab_sprites_cache if hasattr(p, "_prefab_sprites_cache") else []))
-    done_vram: set[str] = set()
-    for _, sprite in all_sprites:
-        if not sprite or not sprite.asset or sprite.name in done_vram:
-            continue
-        done_vram.add(sprite.name)
-        bt = sprite_offsets.get(sprite.name, 0)
-        ss = f"sprite_{c_sym(sprite.name)}"
-        L.append(f"    copy16(OBJ_VRAM+{bt}*16, {ss}Tiles, {ss}TilesLen);")
+    # Sprites VRAM : plus de « tout résident ». Chaque entrée d'état a sa FENÊTRE
+    # (cf. `obj_vram_alloc`) ; l'upload de la frame de départ des posés et des spawnés
+    # se fait avec `vram_tile` posé à l'init/au spawn (voir `_sprite_window_upload_lines`).
     # Palettes OBJ — chaque banque occupée du layout (référencée OU palette
     # propre auto-allouée, cf. palette_alloc) est écrite dans la copie des
     # palettes, que `palette_commit()` recopie dans PAL_OBJ_RAM au VBlank.
@@ -355,27 +349,53 @@ def _background_lines(p, scene, sym: str, bgi: list[dict], scene_actors: list, s
 
 
 def _placed_actor_lines(p, scene, scene_actors: list, actor_offset: int, obj_layout, alay,
-                        affine_info: dict | None) -> list[str]:
+                        affine_info: dict | None, obj_resident_tiles: int = 0) -> list[str]:
     """Construit les acteurs de la scène dans leurs emplacements réservés."""
+    from codegen.obj_vram_alloc import scene_obj_vram_layout
+    from codegen.runtime_codegen.gen_sprite import resolve_initial_appearance
     L: list[str] = []
     layout = scene_oam_layout(p, scene)
+    vlay = scene_obj_vram_layout(p, scene, obj_resident_tiles)
     names = var_names_from_project(p)
     for j, (actor, _sprite) in enumerate(scene_actors):
         slot = actor_offset + j
         sym = scene_actor_sym(scene.name, actor.name)
         position = (FieldValue.parse(actor.x, names).c_expr(), FieldValue.parse(actor.y, names).c_expr())
+        entry = layout.placed_entry[j]
         L += actor_init_lines(
-            p, actor, obj_layout, slot=slot, entry=layout.placed_entry[j],
+            p, actor, obj_layout, slot=slot, entry=entry,
             name=f"ACTOR_{sym.upper()}", type_id=layout.placed_type_ids[j], position=position,
             active=actor.visible, appearance_base=alay.actor_base.get(j),
             affine=(affine_info or {}).get(slot), indent="    ",
         )
+        # Upload de la frame de DÉPART (0) dans la fenêtre de l'acteur : le tick la
+        # remplacera au premier changement de frame. Un sprite fixe (sans état) n'en
+        # a pas d'autre, c'est sa seule image.
+        if entry >= 0:
+            _c, sprite = resolve_initial_appearance(p, actor)
+            if sprite and sprite.asset:
+                ss = f"sprite_{c_sym(sprite.name)}"
+                L.append(f"    obj_frame_upload({vlay.window_base[entry]}, {ss}Tiles, 0, "
+                         f"{sprite.tiles_per_frame});")
     # SoundFxComponent en trigger="on_spawn" — TOUS les actors de la scène,
     # scriptés ou non : c'est une donnée du component, pas du script. Émis ici plutôt que dans le on_start généré (ancien
     # comportement) pour qu'un actor sans ScriptComponent en bénéficie aussi.
     for actor, _sprite in scene_actors:
         L += sfx_on_spawn_lines(p, actor, "    ")
     return L
+
+
+def _vram_base_table_lines(p, scene, sym: str, obj_resident_tiles: int) -> list[str]:
+    """Pose `g_vram_base` sur la table des bases de fenêtre VRAM OBJ de la scène
+    (une par entrée d'état). L'écriture OAM et le tick lisent `g_vram_base[e]` au lieu
+    d'un champ dans `OamEntry` (struct chaude, 128 entrées, gardée minimale) : la base
+    est constante par scène, un pointeur global repointé par scene_init suffit."""
+    from codegen.obj_vram_alloc import scene_obj_vram_layout
+    vlay = scene_obj_vram_layout(p, scene, obj_resident_tiles)
+    if not vlay.window_base:
+        return ["    g_vram_base = 0;"]
+    bases = ",".join(str(b) for b in vlay.window_base)
+    return [f"    {{ static const s16 _vb[{len(vlay.window_base)}] = {{{bases}}}; g_vram_base = _vb; }}"]
 
 
 def _shared_pool_lines(pi: list[dict], type_table_size: int) -> list[str]:

@@ -37,6 +37,16 @@ static void copy16(vu16*d, const void*s, u32 b) {
     for (u32 i = 0; i < b/2; i++) d[i] = p[i];
 }
 
+/* Streaming des frames OBJ : recopie la frame `frame` d'une planche de sprite
+   (`sheet`, le tableau `sprite_*Tiles` en ROM, 4bpp = `tpf` tuiles par frame) dans
+   la FENÊTRE VRAM qui commence à la tuile `tile`. La fenêtre ne garde qu'une frame :
+   `scene_init` pose la frame de départ, le tick ré-appelle quand la frame change.
+   Copie CPU (comme `copy16`) ; faite dans le tick, elle peut déchirer le sprite sur
+   l'image où l'animation avance (tranche suivante : file VBlank / DMA3). */
+static void __attribute__((unused)) obj_frame_upload(int tile, const void *sheet, int frame, int tpf) {
+    copy16(OBJ_VRAM + tile * 16, (const u16 *)sheet + frame * tpf * 16, (u32)tpf * 32);
+}
+
 static void bg_tile_clear(vu16 *tiles, int tile, int bpp8) {
     int halfwords = bpp8 ? 32 : 16;
     tiles += tile * halfwords;

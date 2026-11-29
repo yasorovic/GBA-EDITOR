@@ -32,6 +32,7 @@ from codegen.runtime_codegen.gen_pool import scene_pi, section_spawn
 from codegen.runtime_codegen.gen_save import save_lines
 from codegen.runtime_codegen.gen_scene_data import scene_data_lines
 from codegen.runtime_codegen.gen_scene_display import scene_dispcnt
+from codegen.obj_vram_alloc import scene_obj_vram_layout
 from codegen.runtime_codegen.gen_scene_init import gen_scene_init
 from codegen.runtime_codegen.gen_scene_query import (
     bg_info, lua_actor_indices, obj_tiles_used, sprite_offsets_for, ui_image_sprites,
@@ -114,24 +115,28 @@ def generate_main(
     for scene in all_scenes:
         emit("log_line", physics_budget_line(p, scene))
 
-    # ── Sprites : union de toutes les scènes ──────────────────────
-    all_sprite_pairs: list = []
-    for d in all_scene_data:
-        all_sprite_pairs += d["scene_actors"] + d["extra_sprites"]
-    all_sprite_pairs += prefab_actor_sprites
-    # Un sprite qui ne sert QU'à une image d'interface n'est porté par aucun
-    # acteur : sans ceci, ses tuiles ne partiraient jamais en VRAM.
-    all_sprite_pairs += ui_image_sprites(p)
+    # ── Sprites ───────────────────────────────────────────────────
+    # Les sprites d'ACTEURS (posés et prefabs) ne sont plus résidents : chaque entrée
+    # d'état a une FENÊTRE VRAM OBJ (`obj_vram_alloc`) où `scene_init` pose la frame de
+    # départ et le tick recopie la frame courante. Seuls les sprites RÉSIDENTS — images
+    # d'UI (et texte en sprites, via sa bande) — gardent une base fixe, packée en BAS de
+    # la VRAM OBJ ; les fenêtres d'acteurs se posent AU-DESSUS, scène par scène.
+    resident_pairs = ui_image_sprites(p)
+    sprite_offsets, sprite_nframes = sprite_offsets_for(p, resident_pairs)
+    obj_resident_tiles = obj_tiles_used(p, resident_pairs)
 
-    sprite_offsets, sprite_nframes = sprite_offsets_for(p, all_sprite_pairs)
-
-    # Bande de texte OBJ. La base de SLOTS OAM est PAR SCÈNE — juste après les
-    # acteurs, avant les pools (ordre acteurs → UI → pools). La base de TUILES,
-    # elle, reste l'union projet : les tuiles des sprites sont résidentes et
-    # partagées, donc la 1re tuile OBJ libre est la queue de TOUS les sprites.
+    # Les fenêtres d'acteurs occupent, par scène, [obj_resident_tiles .. total). Une
+    # seule scène vit à la fois : le plus haut empilement de fenêtres borne la VRAM, et
+    # la bande de texte OBJ (projet-wide) se pose au-dessus de lui.
+    _max_windows = max((scene_obj_vram_layout(p, d["scene"], obj_resident_tiles).total
+                        for d in all_scene_data), default=obj_resident_tiles)
     _obj_alloc = obj_text_alloc(p)
-    obj_text_tile = obj_tiles_used(p, all_sprite_pairs)
+    obj_text_tile = _max_windows
     _any_obj_ui = any(scene_obj_ui_slots(p, d["scene"]) > 0 for d in all_scene_data)
+    # L'OBJ est activé dès que le projet affiche un sprite : résident (UI), fenêtre
+    # d'acteur, ou texte en sprites. `sprite_offsets` seul (résident) ne suffit plus
+    # comme drapeau depuis que les acteurs n'y sont plus.
+    _has_obj = bool(sprite_offsets) or _max_windows > obj_resident_tiles or _any_obj_ui
 
     # Débordement : BLOQUANT, et calculé même sans `emit`.
     if not check_main(p, all_scene_data, _obj_alloc, obj_text_tile, _any_obj_ui, emit):
@@ -238,11 +243,12 @@ def generate_main(
 
         L += gen_scene_init(
             p, sc, act_off, bgi_d, sa, scene_lua_idx[i], scene_pis[i],
-            sprite_offsets, scene_dispcnt(p, sc, bgi_d, bool(sprite_offsets)), has_sound, sound_assets,
+            sprite_offsets, scene_dispcnt(p, sc, bgi_d, _has_obj), has_sound, sound_assets,
             actor_defined_events=actor_defined_events,
             obj_text_oam=obj_text_band(p, sc, obj_text_tile, emit), obj_text_tile=obj_text_tile,
             emit=emit,
             affine_info=compute_affine_info(act_off, sa, _var_names(p)),
+            obj_resident_tiles=obj_resident_tiles,
         )
 
     # ── scene_tick_X() par scène ──────────────────────────────────

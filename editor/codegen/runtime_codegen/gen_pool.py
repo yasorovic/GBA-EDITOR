@@ -13,6 +13,18 @@ from core.models.scene import Scene
 from core.project import Project
 from codegen.runtime_codegen.gen_affine import pool_affine
 from codegen.runtime_codegen.gen_sfx_trigger import sfx_on_spawn_lines
+from codegen.runtime_codegen.gen_sprite import resolve_initial_appearance
+
+
+def _spawn_frame_upload(p, owner, entry_expr: str, indent: str) -> list[str]:
+    """Upload de la frame de DÉPART (0) dans la fenêtre VRAM d'une instance qui naît :
+    la fenêtre peut contenir les tuiles d'un occupant précédent, et le tick ne recopie
+    qu'au CHANGEMENT de frame. `entry_expr` : l'expression C de l'entrée d'état."""
+    _c, sprite = resolve_initial_appearance(p, owner)
+    if not sprite or not sprite.asset:
+        return []
+    return [f"{indent}obj_frame_upload(g_vram_base[{entry_expr}], sprite_{c_sym(sprite.name)}Tiles, 0, "
+            f"{sprite.tiles_per_frame});"]
 
 
 def scene_pi(p: Project, scene: Scene) -> list[dict]:
@@ -185,6 +197,8 @@ def section_spawn(pool_info: list[dict], p: Project, obj_layout,
             appearance_base=_alay.member_base.get((s, 0)), affine=pool_affine(p, pf),
             indent="            ",
         )
+        if pi["member_entries"][0] >= 0:
+            L += _spawn_frame_upload(p, pf, "_e", "            ")
         # Les parties prennent leur transform monde à la première composition, par leur lien.
         for k, part in enumerate(pf.children, start=1):
             entry = f"group_entry(_e, {k})" if pi["member_entries"][k] >= 0 else -1
@@ -194,6 +208,8 @@ def section_spawn(pool_info: list[dict], p: Project, obj_layout,
                 appearance_base=_alay.member_base.get((s, k)), affine=pool_affine(p, part),
                 indent="            ",
             )
+            if pi["member_entries"][k] >= 0:
+                L += _spawn_frame_upload(p, part, f"group_entry(_e, {k})", "            ")
         L += part_link_lines(pf, "_i", "            ")
         if has_script:
             L.append(f"            {s}_init_script_state(&g_actors[_i]);")

@@ -115,8 +115,10 @@ def affine_oam_lines(idx, sprite, bt: int, screen_space: bool = False, entry=Non
     # w/h = taille OAM (padded) : le runtime s'en sert pour le centre du cadre
     # (w/2) et la boîte de culling double taille, qui sont la géométrie hardware
     # de l'OBJ, pas la taille dessinée.
+    # Streaming : la base de tuile est la fenêtre VRAM de l'entrée (`g_vram_base[e]`),
+    # pas une constante de sprite ; le runtime l'utilise telle quelle pour l'attr2.
     return [f"        _oamn=oam_write_affine(&g_actors[{idx}],&g_oam_entries[{e}],&g_aff_cache[{e}],_oamn,&_affn,{cam},"
-            f"{sprite.oam_w},{sprite.oam_h},{bt},{sprite.tiles_per_frame},{sprite.oam_shape},{sprite.oam_size});"]
+            f"{sprite.oam_w},{sprite.oam_h},g_vram_base[{e}],{sprite.tiles_per_frame},{sprite.oam_shape},{sprite.oam_size});"]
 
 
 def pool_affine(p, owner):

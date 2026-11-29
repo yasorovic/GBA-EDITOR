@@ -23,7 +23,9 @@ def _deux():
 def test_une_apparence_n_emet_ni_switch_ni_lecture_du_champ():
     code = "\n".join(oam_write_lines(3, 1, [Appearance(_sprite(), 8)]))
     assert "switch" not in code and "appearance" not in code
-    assert "u16 ti=(u16)(8+g_oam_entries[1].frame*" in code
+    # Streaming : l'index de tuile est la base de FENÊTRE de l'entrée (`g_vram_base[e]`),
+    # constante — plus de `base + frame*tiles_per_frame`, la fenêtre ne tient qu'une frame.
+    assert "u16 ti=(u16)g_vram_base[1];" in code
     # Un acteur qui n'écrit rien ne laisse rien : `oam_hide_from` éteint en fin de frame.
     assert "attr0=0x0200" not in code
 
@@ -32,9 +34,9 @@ def test_deux_apparences_se_choisissent_par_le_champ_de_l_entree():
     code = "\n".join(oam_write_lines(3, 1, _deux()))
     assert "switch(g_oam_entries[1].appearance)" in code
     assert code.index("case 0:") < code.index("case 1:")
-    # chaque cas a SES constantes : base de tuiles et origine
-    assert "u16 ti=(u16)(0+g_oam_entries[1].frame" in code
-    assert "u16 ti=(u16)(16+g_oam_entries[1].frame" in code
+    # Les deux apparences lisent la MÊME fenêtre de l'entrée (une seule active à la fois) ;
+    # chaque cas garde en revanche son origine propre.
+    assert "u16 ti=(u16)g_vram_base[1];" in code
     assert "-cam_x-2" in code                                # origin_x de la 2e apparence
     # une apparence inconnue ne dessine rien
     assert "default: break;" in code

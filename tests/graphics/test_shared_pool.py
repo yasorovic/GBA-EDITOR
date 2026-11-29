@@ -140,13 +140,18 @@ def test_l_ecriture_oam_garde_les_constantes_de_chaque_type(tmp_path, monkeypatc
     from codegen.runtime_codegen.gen_sprite import Appearance
     from core.models.sprite import SpriteAsset
     p, scene = _scene_qui_spawne(tmp_path, prefabs=("Bullet", "Coin"))
-    bases = {"Bullet": 0, "Coin": 16}
+    # Streaming : la base de tuile n'est plus une constante PAR TYPE (elle est la fenêtre
+    # VRAM par ENTRÉE, lue au runtime dans `g_vram_base[_pe]`). Ce qui distingue encore les
+    # deux types ici est leur origine ; deux types qui ne différeraient QUE par l'ancienne
+    # base partageraient désormais un seul corps (cf. test_deux_types_au_meme_code).
+    origins = {"Bullet": 0, "Coin": 2}
     code = _passe_rendu(p, scene, monkeypatch, variants=lambda nom: [None],
-                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"), bases.get(nom, 32))])
+                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"), 0,
+                                                     origin_x=origins.get(nom, 0))])
     assert "int _pe=_a->oam_entry;" in code                         # l'entrée se lit dans l'emplacement, posé ou né
-    assert "case 1: {" in code and "case 2: {" in code
-    assert "u16 ti=(u16)(0+g_oam_entries[_pe].frame" in code
-    assert "u16 ti=(u16)(16+g_oam_entries[_pe].frame" in code
+    assert code.count("case ") >= 2                                 # plusieurs types d'emplacement
+    assert "u16 ti=(u16)g_vram_base[_pe];" in code                  # base = fenêtre de l'entrée, pas une constante de type
+    assert "-cam_x-2" in code                                       # l'origine de Coin le distingue de Bullet
     assert "g_actors[_pk]" in code
 
 

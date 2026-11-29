@@ -47,6 +47,10 @@ def globals_lines(p, all_scene_data: list[dict], scene_pis: list, n_actors: int,
           if any(scene_has_affine(d["scene_actors"], spi) for d, spi in zip(all_scene_data, scene_pis)) else []),
         "const AppearanceInit* g_appearance_init;   /* activation constants of the "
         "active scene */",
+        # Base de la FENÊTRE VRAM OBJ de chaque entrée d'état (streaming des frames),
+        # repointée par scene_init sur la table de la scène (cf. `_vram_base_table_lines`).
+        # Hors de `OamEntry` : la base est constante par scène, et la struct reste minimale.
+        "const s16* g_vram_base;   /* OBJ VRAM window base per display entry (active scene) */",
     ]
     # SoundFxComponent en trigger="on_destroy" — tables PAR SCÈNE indexées par
     # TAG, plus un pointeur que chaque scene_init fait pointer sur la sienne

@@ -56,6 +56,8 @@ typedef struct { int rotation, scale_x, scale_y, flip_h, flip_v, offset_x, offse
 typedef struct { u16 attr0, attr1, attr2, dummy; } S;
 typedef A Actor; typedef O OamEntry;
 A g_actors[1]; O g_oam_entries[1]; S shadow_oam[128]; int cam_x = 0, cam_y = 0; AffCache g_aff_cache[1];
+/* Streaming : base de fenêtre VRAM de l'entrée, lue par l'attr2 (0 ici). */
+short g_vram_base_tbl[1]; const short* g_vram_base = g_vram_base_tbl;
 int g_oam_dropped = 0;
 #define BS_ATTR_RENDER_IWRAM
 """

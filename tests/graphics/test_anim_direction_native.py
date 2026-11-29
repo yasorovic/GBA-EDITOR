@@ -26,6 +26,11 @@ typedef struct { int vx, vy; s8 dir_x, dir_y, facing_x, facing_y; } A;
 typedef struct { u8 facing_auto, anim_state, anim_loop, anim_finished, anim_speed, anim_length;
                  s8 face_x; int frame, timer; } O;
 A g_actors[1]; O g_oam_entries[1];
+/* Streaming des frames OBJ : base de fenêtre + stub du DMA (la sonde vérifie le
+   choix de direction, pas le contenu VRAM). */
+const unsigned int sprite_PlayerTiles[1] = {0};
+s16 g_vram_base_tbl[1]; const s16* g_vram_base = g_vram_base_tbl;
+static void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
 %(tables)s
 int main(void) {
     int vx, vy, dx, dy, face, state;

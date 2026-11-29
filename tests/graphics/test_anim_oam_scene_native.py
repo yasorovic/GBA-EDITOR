@@ -54,6 +54,12 @@ void window_show(int id,int on);
 u32 g_alive_bits[(@SLOTS@ + 31) / 32], g_alive_epoch;
 s16 g_sound_box_action[256]; u8 g_sound_box_action_vol[256];
 static void sfx_play(int id, int volume, int unused){ (void)id; (void)volume; (void)unused; }
+/* Streaming des frames OBJ : la base de fenêtre par entrée, et un stub du DMA (la
+   sonde vérifie l'animation et l'OAM, pas le contenu de la VRAM). `sprite_PlayerTiles`
+   est la planche ROM, factice ici (générée par grit au vrai build). */
+s16 g_vram_base_tbl[@SLOTS@]; const s16* g_vram_base = g_vram_base_tbl;
+const unsigned int sprite_PlayerTiles[4096] = {0};
+static void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
 @SPAWN@
 AffCache g_aff_cache[32];
 @TABLES@

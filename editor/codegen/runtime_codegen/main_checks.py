@@ -48,15 +48,22 @@ def check_main(p, all_scene_data: list[dict], obj_alloc: dict, obj_text_tile: in
     # qui n'est pas dans le budget OAM.
     # Tuiles OBJ (VRAM) : union projet, cap selon le mode bitmap le plus
     # contraint (la VRAM BG y empiète sur l'espace sprite : 512 au lieu de 1024).
-    if any_obj_ui:
-        _tiles_need = max((pl["tile_rel"] + pl["tiles"] for pl in obj_alloc.values()),
-                          default=0)
-        _cap = 512 if any(getattr(sc, "render_mode", 0) in (3, 4, 5)
-                          for sc in p.scenes) else 1024
-        if obj_text_tile + _tiles_need > _cap:
-            _fatal.append(
-                f"the text zones as sprites need {_tiles_need} OBJ tiles after "
-                f"{obj_text_tile} of sprites, which is more than the {_cap} available.")
+    # Vérifié TOUJOURS, pas seulement quand il y a du texte OBJ : les sprites des
+    # acteurs seuls (obj_text_tile = 1re tuile libre après eux) peuvent déjà
+    # déborder le plafond, et sans ce contrôle leur index boucle sur 10 bits
+    # (`attr2 = ti & 0x3FF`) et va lire le début de la VRAM OBJ, à l'écran et sans
+    # une erreur. Les zones de texte en sprites ajoutent leur bande par-dessus.
+    _tiles_need = max((pl["tile_rel"] + pl["tiles"] for pl in obj_alloc.values()),
+                      default=0) if any_obj_ui else 0
+    _cap = 512 if any(getattr(sc, "render_mode", 0) in (3, 4, 5)
+                      for sc in p.scenes) else 1024
+    if obj_text_tile + _tiles_need > _cap:
+        _fatal.append(
+            (f"the text zones as sprites need {_tiles_need} OBJ tiles after "
+             f"{obj_text_tile} of sprites, which is more than the {_cap} available.")
+            if _tiles_need else
+            (f"the sprites need {obj_text_tile} OBJ tiles, which is more than the "
+             f"{_cap} available."))
     # Débordement de la SRAM, ou deux variables persistantes indiscernables :
     # même règle que ci-dessus, ça bloque. Une sauvegarde qui déborde ne se
     # verrait qu'à l'exécution, chez le joueur.

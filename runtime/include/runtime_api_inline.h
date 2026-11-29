@@ -1152,7 +1152,11 @@ static int __attribute__((unused)) oam_write_affine(const Actor* a, OamEntry* o,
         }
     }
     int sx=((a->x>>8)-cx)+lx-w-u, sy=((a->y>>8)-cy)+ly-h-v;
-    u16 ti=(u16)(base_tile+o->frame*tiles_per_frame);
+    /* Streaming : la fenêtre VRAM ne contient que la frame courante, recopiée par le
+       tick ; l'index de tuile est sa base constante, passée dans `base_tile` par
+       l'appelant (`g_vram_base[e]`). `tiles_per_frame` ne sert plus à l'index. */
+    (void)tiles_per_frame;
+    u16 ti=(u16)base_tile;
     if(!(sx+2*w>0&&sx<240&&sy+2*h>0&&sy<160)) return oamn;     /* boîte OAM en double taille : 2w x 2h */
     if(oamn>=128){ g_oam_dropped++; return oamn; }
     u16 m0=(u16)(s16)(fh?-pa:pa), m1=(u16)(s16)(fh?-pb:pb);
