@@ -18,7 +18,7 @@ from test_affine_anchor_native import STRUCTURES, _Forme, _ecriture_affine_du_mo
 def _source() -> str:
     sc = SpriteComponent()
     sc.affine_transform = True
-    lignes = "\n".join(affine_oam_lines(0, _Forme(), bt=0))
+    lignes = "\n".join(affine_oam_lines(0, _Forme()))
     return f"""
 #include <stdio.h>
 #include <string.h>

@@ -40,7 +40,6 @@ def gen_scene_tick(
     scene_actors: list,
     lua_idx: set,
     pi: list[dict],
-    sprite_offsets: dict,
     sprite_nframes: dict,
     actor_defined_events: dict[str, set[str]] | None = None,
     affine_info: dict | None = None,
@@ -253,8 +252,7 @@ def gen_scene_tick(
     # consomment dans l'ordre d'écriture (posés, puis pools), seuls ceux à l'écran en prennent un.
     L.append(f"    int _oamn = {_lay.ui};")
     # L'animation et l'écriture OAM : une boucle sur les emplacements, posés puis nés, le code du type de chacun.
-    L += anim_oam_pass_lines(p, scene_actors, actor_offset, pi, _lay, placed_syms, set(affine_info or {}),
-                             sprite_offsets)
+    L += anim_oam_pass_lines(p, scene_actors, actor_offset, pi, _lay, placed_syms, set(affine_info or {}))
 
     # Après les scripts, avant le flush OAM : une lecture démarrée pendant le tick avance dès cette frame, et les
     # sprites des glyphes animés sont posés avant d'être copiés en OAM. La navigation vient AVANT le rendu d'UI : le

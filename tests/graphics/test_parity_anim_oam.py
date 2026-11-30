@@ -163,7 +163,7 @@ def sortie(tmp_path_factory):
     (ne,) = [m for m in pi if m["shared"]]
     assert lay.placed_type_ids == [ne["root_type_id"]], "la copie posée doit porter le type du modèle né"
     actors = [(a, None) for a in scene.actors]
-    passe = anim_oam_pass_lines(p, actors, 0, pi, lay, [ne["sym"]], set(compute_affine_info(0, actors)), {})
+    passe = anim_oam_pass_lines(p, actors, 0, pi, lay, [ne["sym"]], set(compute_affine_info(0, actors)))
     assert passe, "rien d'émis : la sonde ne comparerait rien"
     layout = scene_bank_layout(p, scene, "obj")
     placed = _placed_actor_lines(p, scene, actors, 0, layout, appearance_layout(p, actors, pi, layout),

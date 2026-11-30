@@ -386,7 +386,6 @@ def anim_tick_lines(idx: int, sym: str, has_frame_sfx: bool = False,
 class Appearance:
     """Ce qui distingue une apparence d'une autre au moment de l'émission."""
     sprite: SpriteAsset
-    base_tile: int          # 1re tuile OBJ du sprite (sprite_offsets)
     origin_x: int = 0       # SpriteComponent.origin_x/y
     origin_y: int = 0
 
@@ -404,7 +403,7 @@ def _oam_body_lines(idx, e, ap: Appearance, affine: bool, screen_space: bool) ->
     échelle, et le tick le dit une fois par seconde."""
     if affine:
         return [f"        if(g_oam_entries[{e}].affine_slot>=0&&_affn<32) {{",
-                *affine_oam_lines(idx, ap.sprite, ap.base_tile, screen_space=screen_space, entry=e),
+                *affine_oam_lines(idx, ap.sprite, screen_space=screen_space, entry=e),
                 "        } else {",
                 f"            if(g_oam_entries[{e}].affine_slot>=0) g_affine_dropped++;",
                 *_oam_body_lines(idx, e, ap, False, screen_space),
@@ -472,10 +471,9 @@ def anim_tick_variants(idx: int, e: int, variants: list) -> list[str]:
     return L
 
 
-def appearances(p, owner, sprite_offsets: dict) -> list:
+def appearances(p, owner) -> list:
     """Les `Appearance` d'un porteur, pour l'émission du writer OAM."""
-    return [Appearance(sp, sprite_offsets.get(sp.name, 0),
-                       getattr(c, "origin_x", 0), getattr(c, "origin_y", 0))
+    return [Appearance(sp, getattr(c, "origin_x", 0), getattr(c, "origin_y", 0))
             for c, sp in owner_appearances(p, owner)]
 
 
@@ -522,8 +520,7 @@ def initial_state_rank(comp, sprite) -> int:
     return 0
 
 
-def anim_oam_pass_lines(p, scene_actors, actor_offset: int, pi, layout, placed_syms, placed_affine: set,
-                        sprite_offsets: dict) -> list[str]:
+def anim_oam_pass_lines(p, scene_actors, actor_offset: int, pi, layout, placed_syms, placed_affine: set) -> list[str]:
     """L'animation puis l'écriture OAM de chaque emplacement actif de la scène, posé ou né : UNE boucle sur
     `[actor_offset, fin)` (les posés, puis le pool partagé qui les suit dans `g_actors`), et dans le cas du TYPE de
     l'emplacement (`Actor.type_id`) le tick d'animation de son porteur puis ses constantes de sprite. `_pk` est
@@ -543,7 +540,7 @@ def anim_oam_pass_lines(p, scene_actors, actor_offset: int, pi, layout, placed_s
         if kind in types:
             types[kind][2] |= affine
             return
-        types[kind] = [anim_variants(p, owner, sym), appearances(p, owner, sprite_offsets), affine,
+        types[kind] = [anim_variants(p, owner, sym), appearances(p, owner), affine,
                        bool(getattr(owner, "screen_space", False))]
 
     shared = shared_models(pi)

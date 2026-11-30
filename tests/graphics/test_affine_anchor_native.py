@@ -64,7 +64,7 @@ int g_oam_dropped = 0;
 
 
 def _source_sonde() -> str:
-    lignes = "\n".join(affine_oam_lines(0, _Forme(), bt=0))
+    lignes = "\n".join(affine_oam_lines(0, _Forme()))
     return f"""
 #include <stdio.h>
 #include <stdlib.h>

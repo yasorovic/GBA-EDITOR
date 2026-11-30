@@ -90,14 +90,14 @@ def test_oam_dynamic_appelle_le_moteur():
         oam_shape, oam_size = 1, 0     # 8×8 affine
         tiles_per_frame = 1
 
-    lines = "\n".join(affine_oam_lines(7, SpriteShape(), bt=0))
+    lines = "\n".join(affine_oam_lines(7, SpriteShape()))
     # Le calcul vit dans le moteur (`oam_write_affine`, un seul exemplaire en IWRAM) : le C émis lui passe l'acteur, son
     # entrée d'affichage et son cache, la caméra, puis les constantes du sprite (cadre 8x8, base = la FENÊTRE VRAM de
     # l'entrée `g_vram_base[7]` avec le streaming, 1 tuile par frame, forme 1, taille 0). La composition elle-même est
     # mesurée par les sondes natives (test_affine_anchor_native).
     assert lines.strip() == ("_oamn=oam_write_affine(&g_actors[7],&g_oam_entries[7],&g_aff_cache[7],_oamn,&_affn,"
                              "cam_x,cam_y,8,8,g_vram_base[7],1,1,0);")
-    assert "cam_x" not in "\n".join(affine_oam_lines(7, SpriteShape(), bt=0, screen_space=True))
+    assert "cam_x" not in "\n".join(affine_oam_lines(7, SpriteShape(), screen_space=True))
 
 
 def test_le_pivot_est_seme_depuis_le_composant_sprite():

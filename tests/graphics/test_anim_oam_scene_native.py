@@ -139,7 +139,7 @@ def sortie(tmp_path_factory):
     faire_naitre(copie, scene, "Hero")
     pi = scene_pi(p, scene)
     (ne,) = [m for m in pi if m["shared"]]
-    passe = anim_oam_pass_lines(p, [], 0, pi, scene_oam_layout(p, scene), [], set(), {})
+    passe = anim_oam_pass_lines(p, [], 0, pi, scene_oam_layout(p, scene), [], set())
     assert passe, "rien d'émis : la sonde ne vérifierait rien"
     layout = scene_bank_layout(p, scene, "obj")
     spool = ne["spool"]

@@ -15,13 +15,13 @@ def _sprite(nom="Hero", **kw):
 
 
 def _deux():
-    return [Appearance(_sprite("Hero"), 0), Appearance(_sprite("Hurt"), 16, origin_x=2)]
+    return [Appearance(_sprite("Hero")), Appearance(_sprite("Hurt"), origin_x=2)]
 
 
 # ── Écriture OAM ──────────────────────────────────────────────────────
 
 def test_une_apparence_n_emet_ni_switch_ni_lecture_du_champ():
-    code = "\n".join(oam_write_lines(3, 1, [Appearance(_sprite(), 8)]))
+    code = "\n".join(oam_write_lines(3, 1, [Appearance(_sprite())]))
     assert "switch" not in code and "appearance" not in code
     # Streaming : l'index de tuile est la base de FENÊTRE de l'entrée (`g_vram_base[e]`),
     # constante — plus de `base + frame*tiles_per_frame`, la fenêtre ne tient qu'une frame.
@@ -53,14 +53,14 @@ def test_l_acteur_et_l_entree_restent_deux_indices_distincts():
 def test_un_sprite_n_est_ecrit_que_s_il_touche_l_ecran_et_s_il_reste_une_place():
     """Test exact, sans marge : l'OAM boucle sur 256 en Y, une marge ferait revenir un grand
     sprite posé hors écran de l'autre côté. Les sprites sans place sont comptés, pas écrits."""
-    code = "\n".join(oam_write_lines(0, 0, [Appearance(_sprite(frame_w=16, frame_h=24), 0)]))
+    code = "\n".join(oam_write_lines(0, 0, [Appearance(_sprite(frame_w=16, frame_h=24))]))
     assert "if(sx+16>0&&sx<240&&sy+24>0&&sy<160){" in code
     assert "if(_oamn>=128){ g_oam_dropped++; } else {" in code
     assert "int _o=_oamn++;" in code
 
 
 def test_l_ecran_ne_suit_pas_la_camera():
-    code = "\n".join(oam_write_lines(0, 0, [Appearance(_sprite(), 0)], screen_space=True))
+    code = "\n".join(oam_write_lines(0, 0, [Appearance(_sprite())], screen_space=True))
     assert "cam_x" not in code and "cam_y" not in code
 
 

@@ -84,7 +84,7 @@ def oam_window_close() -> list[str]:
     return ["          }", "        }"]
 
 
-def affine_oam_lines(idx, sprite, bt: int, screen_space: bool = False, entry=None) -> list[str]:
+def affine_oam_lines(idx, sprite, screen_space: bool = False, entry=None) -> list[str]:
     """Lignes C (intérieur du if actif) pour un sprite affine : PA/PB/PC/PD et
     position recalculés CHAQUE FRAME depuis le transform du sprite
     (`OamEntry.rotation/scale_x/scale_y`, self.sprite_*) via gba_sincos (cf. runtime_api_inline.h), même formule que la

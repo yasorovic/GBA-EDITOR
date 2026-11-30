@@ -130,10 +130,10 @@ def _passe_rendu(p, scene, monkeypatch, variants=None, apps=None):
     if variants is not None:
         monkeypatch.setattr(gen_sprite, "anim_variants", lambda _p, owner, _sym: variants(owner.name))
     if apps is not None:
-        monkeypatch.setattr(gen_sprite, "appearances", lambda _p, owner, _offs: apps(owner.name))
+        monkeypatch.setattr(gen_sprite, "appearances", lambda _p, owner: apps(owner.name))
     actors = [(a, None) for a in scene.actors]
     return "\n".join(gen_sprite.anim_oam_pass_lines(
-        p, actors, 0, scene_pi(p, scene), scene_oam_layout(p, scene), [None] * len(actors), set(), {}))
+        p, actors, 0, scene_pi(p, scene), scene_oam_layout(p, scene), [None] * len(actors), set()))
 
 
 def test_l_ecriture_oam_garde_les_constantes_de_chaque_type(tmp_path, monkeypatch):
@@ -146,7 +146,7 @@ def test_l_ecriture_oam_garde_les_constantes_de_chaque_type(tmp_path, monkeypatc
     # base partageraient désormais un seul corps (cf. test_deux_types_au_meme_code).
     origins = {"Bullet": 0, "Coin": 2}
     code = _passe_rendu(p, scene, monkeypatch, variants=lambda nom: [None],
-                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"), 0,
+                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"),
                                                      origin_x=origins.get(nom, 0))])
     assert "int _pe=_a->oam_entry;" in code                         # l'entrée se lit dans l'emplacement, posé ou né
     assert code.count("case ") >= 2                                 # plusieurs types d'emplacement
@@ -163,7 +163,7 @@ def test_deux_types_au_meme_code_partagent_un_seul_cas(tmp_path, monkeypatch):
     p, scene = _scene_qui_spawne(tmp_path, prefabs=("Bullet", "Coin"))
     sprite = SpriteAsset(name="Coin", asset="a.png")
     code = _passe_rendu(p, scene, monkeypatch, variants=lambda nom: [dict(sym="sprite_Coin")],
-                        apps=lambda nom: [Appearance(sprite, 0)])
+                        apps=lambda nom: [Appearance(sprite)])
     assert "        case 1:\n        case 2:" in code
     assert code.count("shadow_oam[_o].attr0") == 1 and code.count("} break;") == 1
 
@@ -196,7 +196,7 @@ def test_l_animation_et_l_ecriture_oam_tiennent_dans_une_seule_boucle(tmp_path, 
     p, scene = _scene_qui_spawne(tmp_path, prefabs=("Bullet", "Coin"))
     variants = {"Bullet": [dict(sym="sprite_Bullet")]}
     code = _passe_rendu(p, scene, monkeypatch, variants=lambda nom: variants.get(nom, [None]),
-                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"), 0)])
+                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"))])
     assert code.count("SLOT_EACH(_pk){") == 1 and "POOL_EACH(" not in code
     assert "if(!_a->active) continue;" in code
     bullet = code[code.index("case 1: {"):code.index("case 2:")]
@@ -222,7 +222,7 @@ def test_une_copie_posee_et_le_modele_ne_partagent_leur_cas_de_rendu(tmp_path, m
     assert lay.placed_type_ids == [ne["root_type_id"]]
     actors = [(a, None) for a in scene.actors]
     code = "\n".join(anim_oam_pass_lines(p, actors, 0, scene_pi(p, scene), lay, ["S_Coin"],
-                                         set(compute_affine_info(0, actors)), {}))
+                                         set(compute_affine_info(0, actors))))
     assert code.count(f"case {ne['root_type_id']}: {{") == 1
     assert "if(g_oam_entries[_pe].affine_slot>=0&&_affn<32) {" in code and "int _affn = 0;" in code
 
@@ -399,7 +399,7 @@ def test_chaque_type_d_emplacement_a_son_cas_d_affichage_et_ses_collisions(tmp_p
     p, scene = _scene_boss(tmp_path)
     pi = scene_pi(p, scene)
     code = _passe_rendu(p, scene, monkeypatch, variants=lambda nom: [None],
-                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"), 0)])
+                        apps=lambda nom: [Appearance(SpriteAsset(name=nom, asset="a.png"))])
     assert "case 1:" in code and "case 2:" in code and "case 3:" in code and "case 4:" not in code   # le marqueur n'affiche rien
     # Une partie réagit aux contacts avec le script de sa racine : sa ligne du descripteur porte les crochets de la
     # racine (types 3 et 4, racine 2), lus par la passe de contacts comme pour tout emplacement.

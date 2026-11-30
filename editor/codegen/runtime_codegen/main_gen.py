@@ -259,7 +259,7 @@ def generate_main(
 
         L += gen_scene_tick(
             p, sc, act_off, scene_bgi[i], sa, scene_lua_idx[i], scene_pis[i],
-            sprite_offsets, sprite_nframes,
+            sprite_nframes,
             actor_defined_events=actor_defined_events,
             affine_info=compute_affine_info(act_off, sa, _var_names(p)),
             input_layout=_input_layout,
