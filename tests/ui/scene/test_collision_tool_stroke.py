@@ -100,28 +100,6 @@ def test_un_coup_de_pinceau_est_une_entree_d_historique_qui_s_annule_seule(qapp)
     history.clear()
 
 
-def test_effacer_toute_la_collision_est_une_entree_d_historique_qui_la_rend(qapp):
-    from types import SimpleNamespace
-    from ui.scene_manager.scene_canvas import SceneEditor
-
-    view = _View()
-    overlay = view.collision_overlay
-    for cell in ((0, 0), (3, 1), (5, 3)):
-        overlay.set_tile(*cell, TILE_SOLID)
-    saved = []
-    canvas = SimpleNamespace(_gba_scene=SimpleNamespace(collision_overlay=overlay),
-                             _on_collision_painted=lambda: saved.append(True))
-    history = get_history()
-    history.clear()
-
-    SceneEditor._on_clear_collision(canvas)
-
-    assert _solid(view) == set() and saved
-    history.undo()
-    assert _solid(view) == {(0, 0), (3, 1), (5, 3)}
-    history.clear()
-
-
 def test_une_face_a_sens_unique_est_une_valeur_du_pinceau_commun(qapp):
     for tile in (TILE_ONEWAY_UP, TILE_ONEWAY_LEFT):
         view = _View()

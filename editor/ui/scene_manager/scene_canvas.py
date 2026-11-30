@@ -71,6 +71,9 @@ from ui.scene_manager.canvas.canvas_const import (
 
 _COLLISION_SLOPE_FLOOR = "collision_slope_floor"
 _COLLISION_SLOPE_CEILING = "collision_slope_ceiling"
+# Entrée de gomme du bandeau d'inpainting de fond : la peindre restaure la
+# palette d'origine de la tuile (cf. SceneInpaintingSurface.empty_value = None).
+_INPAINT_ERASE = "inpaint_erase"
 
 
 def _grid_value_icon(value: int) -> QIcon:
@@ -187,7 +190,9 @@ class CanvasContainer(QWidget):
     def _on_inpaint_bank_selected(self, slot: int):
         self._paint_value = slot
         surface = self._paint_surface.value() or ''
-        if self._inpaint_ctrl and surface.startswith('background:'):
+        # La gomme ne change pas la banque active du contrôleur (elle reste la
+        # dernière banque réelle) : seule la valeur peinte bascule vers None.
+        if self._inpaint_ctrl and surface.startswith('background:') and isinstance(slot, int):
             self._inpaint_ctrl.set_inpaint_bank(slot)
         self.paint_value_changed.emit(slot)
 
@@ -299,8 +304,9 @@ class CanvasContainer(QWidget):
             return
         from core.models import collision_tiles as CT
         from ui.common.icons import get as icon
+        # La gomme (TILE_EMPTY) en fin de bande, comme l'inpainting de fond :
+        # elle n'est plus l'entrée active par défaut (c'est « plein » qui l'est).
         entries = [
-            (CT.TILE_EMPTY, label('scncanvas.collision_empty'), [0]),
             (CT.TILE_SOLID, label('scncanvas.collision_solid'), [1]),
             (_COLLISION_SLOPE_FLOOR, label('scncanvas.collision_floor_slope'), [2]),
             (_COLLISION_SLOPE_CEILING, label('scncanvas.collision_ceiling_slope'), [3]),
@@ -308,6 +314,7 @@ class CanvasContainer(QWidget):
             (CT.TILE_ONEWAY_DOWN, label('scncanvas.collision_oneway_down'), [5]),
             (CT.TILE_ONEWAY_LEFT, label('scncanvas.collision_oneway_left'), [6]),
             (CT.TILE_ONEWAY_RIGHT, label('scncanvas.collision_oneway_right'), [7]),
+            (CT.TILE_EMPTY, label('scncanvas.collision_empty'), [0]),
         ]
         icons = {
             CT.TILE_EMPTY: icon('tool_erase', C.TEXT_NORM),
@@ -327,10 +334,17 @@ class CanvasContainer(QWidget):
         self._position_inpaint_strip()
 
     def refresh_inpaint_banks(self):
+        from ui.common.icons import get as icon
         ctrl = self._inpaint_ctrl
         banks = ctrl.scene_bg_banks() if ctrl else []
         entries = [(slot, label('scncanvas.bank_slot', slot=slot, name=bank.name), bank.colors) for slot, bank in banks]
-        self._inpaint_bank_strip.load(entries, active=ctrl.inpaint_bank if ctrl else None)
+        icons = {}
+        if entries:
+            # Gomme en fin de bande (jamais active par défaut) : la peindre rend
+            # à la tuile sa palette d'origine, comme le clic droit du pinceau.
+            entries.append((_INPAINT_ERASE, label('scncanvas.inpaint_erase'), []))
+            icons[_INPAINT_ERASE] = icon('tool_erase', C.TEXT_NORM)
+        self._inpaint_bank_strip.load(entries, active=ctrl.inpaint_bank if ctrl else None, icons=icons)
         if ctrl:
             ctrl.set_inpaint_bank(self._inpaint_bank_strip.active())
         self._paint_value = self._inpaint_bank_strip.active()
@@ -493,9 +507,6 @@ class SceneEditor(QWidget):
                 title=label('scncanvas.collision_normals'), body=label('scncanvas.collision_normals_tip')
             ),
             self._on_collision_normals_toggle)
-        self._bar.add_action(
-            "clear", tooltip(title=label('scncanvas.clear_collision'), body=label('scncanvas.clear_collision_tip')),
-            self._on_clear_collision)
         self._bar.add_spacing(10)
         self._chk_ui_elements = self._bar.add_toggle(
             "ui_layout", tooltip(
@@ -1086,6 +1097,9 @@ class SceneEditor(QWidget):
                                   if layer.bg_slot == slot), None)
                     surface = SceneInpaintingSurface(self._inpainting_ctrl, layer, slot) if layer else None
                     persist = self._inpainting_ctrl.persist
+                    # Gomme : peindre la valeur vide restaure la palette d'origine.
+                    if value == _INPAINT_ERASE:
+                        value = surface.empty_value if surface else None
                 else:
                     overlay = self._gba_scene.collision_overlay
                     cells = overlay.get_map()
@@ -1171,25 +1185,6 @@ class SceneEditor(QWidget):
         get_dispatcher().status(
             label('scncanvas.element_created', name=region.name,
                             layout=layout.name, shared=shared, tiles=tiles))
-
-    def _on_clear_collision(self):
-        """Vide toute la carte de collision de la scène, en UNE entrée d'historique (Ctrl+Z la rend)."""
-        from core.history import GridPaintCmd, get_history
-        from core.models.collision_tiles import TILE_EMPTY
-        from ui.scene_manager.grid_paint_surface import GridPaintSurface
-        overlay = self._gba_scene.collision_overlay
-        delta = {(col, row): (tile, TILE_EMPTY)
-                 for row, line in enumerate(overlay.get_map()) for col, tile in enumerate(line) if tile != TILE_EMPTY}
-        if not delta:
-            get_dispatcher().status(label('scncanvas.collision_already_empty'))
-            return
-        for (col, row), (_old, new) in delta.items():
-            overlay.set_tile(col, row, new)
-        get_history().push_executed(GridPaintCmd(
-            GridPaintSurface("Collision", 8, changed=overlay.update,
-                             read=overlay.tile_at, write=overlay.set_tile), delta,
-            persist_fn=self._on_collision_painted, label="Peinture collision"))
-        self._on_collision_painted()
 
     def _on_collision_painted(self):
         """Persiste la collision_map après chaque stroke."""

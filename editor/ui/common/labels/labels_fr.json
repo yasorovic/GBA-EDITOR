@@ -1151,9 +1151,7 @@
     "scncanvas.collision_index_tip": { "text": "Écrit sur le canvas l'index de type de chaque tuile de collision : la valeur que le runtime lit dans la carte de collision." },
     "scncanvas.collision_normals": { "text": "Normales de collision" },
     "scncanvas.collision_normals_tip": { "text": "Trace la normale de chaque surface de collision, depuis le centre de sa face et dans le sens opposé à la matière." },
-    "scncanvas.clear_collision": { "text": "Effacer la collision" },
-    "scncanvas.clear_collision_tip": { "text": "Vide toute la carte de collision de la scène active. **Ctrl+Z** *la rend.*" },
-    "scncanvas.collision_already_empty": { "text": "La carte de collision est déjà vide." },
+    "scncanvas.inpaint_erase": { "text": "Gomme" },
     "scncanvas.collisions_tip": { "text": "Affiche la carte de collision peinte pour la scène active." },
     "scncanvas.interface": {
       "text": "Éléments d’interface"

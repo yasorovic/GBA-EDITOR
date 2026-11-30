@@ -3632,9 +3632,7 @@
     "scncanvas.collision_index_tip": { "text": "Writes the type index of each collision tile on the canvas: the value the runtime reads from the collision map." },
     "scncanvas.collision_normals": { "text": "Collision normals" },
     "scncanvas.collision_normals_tip": { "text": "Draws the normal of each collision surface as a line from the centre of its face, pointing away from the material." },
-    "scncanvas.clear_collision": { "text": "Clear collision" },
-    "scncanvas.clear_collision_tip": { "text": "Empties the whole collision map of the active scene. **Ctrl+Z** *brings it back.*" },
-    "scncanvas.collision_already_empty": { "text": "The collision map is already empty." },
+    "scncanvas.inpaint_erase": { "text": "Eraser" },
     "scncanvas.collisions_tip": { "text": "Shows the collision map painted for the active scene." },
     "scncanvas.interface": {
       "text": "Interface elements"
