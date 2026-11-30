@@ -33,30 +33,24 @@ def scene_affine_requests(project, scene: Scene) -> int:
 def project_obj_tiles(project) -> tuple[int, int]:
     """(tuiles OBJ occupées, plafond) — la VRAM des sprites telle que le build la pose.
 
-    Contrairement à l'OAM, la VRAM OBJ n'est PAS per-scène : les tuiles de tous
-    les sprites du projet sont résidentes et partagées (`main_gen` : union des
-    acteurs de chaque scène, des apparences supplémentaires, des prefabs poolés
-    et des images d'interface, dédupliquée par sprite, toutes frames comprises).
-    Cette fonction rejoue exactement cette union ; `obj_tiles_used` fait le
-    comptage, pour que la barre d'état et le build ne puissent pas diverger.
+    Avec le streaming (cf. `obj_vram_alloc`), les frames d'acteurs ne sont PLUS
+    toutes résidentes : chaque scène a ses FENÊTRES (une frame par entrée), et une
+    seule scène vit à la fois. L'occupation est donc le même décompte que `main_gen` :
+    les sprites RÉSIDENTS (images d'interface, posés en bas), plus la plus grosse pile
+    de fenêtres parmi les scènes, plus la bande de texte en sprites s'il y en a.
 
     Le plafond est celui du matériel : 1024 tuiles 4bpp, ramené à 512 dès qu'une
-    scène est en mode bitmap (3-5), la VRAM BG empiétant sur l'espace sprite.
-    Les zones de texte en sprites ajoutent leur bande, comme au build."""
+    scène est en mode bitmap (3-5), la VRAM BG empiétant sur l'espace sprite."""
+    from codegen.obj_vram_alloc import scene_obj_vram_layout
     from codegen.runtime_codegen.gen_scene_query import obj_tiles_used, ui_image_sprites
-    pairs: list = []
-    for scene in project.scenes:
-        for actor in scene.actors:
-            if actor.active:
-                pairs += [(actor, sp) for _c, sp in owner_appearances(project, actor)]
-    for prefab in project.prefabs:
-        if not project_has_model(project, prefab):
-            continue
-        for owner in [prefab, *(getattr(prefab, "children", []) or [])]:
-            pairs += [(owner, sp) for _c, sp in owner_appearances(project, owner)]
-    pairs += ui_image_sprites(project)
 
-    used = obj_tiles_used(project, pairs)
+    # Résidents : les sprites qui ne s'animent pas comme un acteur gardent une base
+    # fixe en bas de la VRAM OBJ (mêmes paires que `main_gen.resident_pairs`).
+    resident = obj_tiles_used(project, ui_image_sprites(project))
+    # Fenêtres d'acteurs : posées au-dessus des résidents, par scène ; la plus haute
+    # pile borne la VRAM (une seule scène vivante à la fois). `.total` est absolu.
+    used = max((scene_obj_vram_layout(project, s, resident).total for s in project.scenes),
+               default=resident)
     if any(scene_obj_ui_slots(project, s) > 0 for s in project.scenes):
         used += max((place["tile_rel"] + place["tiles"]
                      for lay in getattr(project, "ui_layouts", [])

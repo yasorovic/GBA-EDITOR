@@ -42,12 +42,14 @@ def test_un_acteur_a_sprite_compte_pour_une_entree(qapp, tmp_path):
     assert lues["sprites"].startswith("1/128")
 
 
-def test_plusieurs_apparences_coutent_une_entree_et_les_tuiles_de_chacune(qapp, tmp_path):
+def test_plusieurs_apparences_coutent_une_entree_et_la_tuile_de_la_plus_grande(qapp, tmp_path):
     hero = _acteur("Hero", SpriteComponent(id="a", sprite_name="A", active=True),
                    SpriteComponent(id="b", sprite_name="B", active=False))
     lues = _barre(qapp, tmp_path, hero)
     assert lues["sprites"].startswith("1/128")
-    assert lues["tiles"].startswith("20/1024")            # A : 2×2 + B : 4×4, tout résident
+    # Streaming : une fenêtre par entrée, dimensionnée sur la PLUS GRANDE apparence
+    # (une seule résidente à la fois) — A : 2×2, B : 4×4, donc 16 et non 4+16.
+    assert lues["tiles"].startswith("16/1024")
     assert lues["cycles"].startswith("16/1210")           # la ligne la plus chargée : A, affiché
 
 
