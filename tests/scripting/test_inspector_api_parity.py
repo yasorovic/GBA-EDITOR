@@ -378,6 +378,14 @@ def test_activer_une_apparence_repose_les_constantes_du_sprite_d_arrivee(sortie_
     assert sortie_sonde["appearance_set"] == [1, 0, 0, 8, 8, 2, 1, 0]
 
 
+def test_activer_une_apparence_recopie_sa_planche_dans_la_fenetre_vram(sortie_sonde):
+    """Streaming : la fenêtre ne garde qu'une frame. Activer une apparence recopie la
+    frame de départ de SA planche, sinon une apparence au même numéro de frame (ou une
+    apparence fixe, jamais tickée) afficherait les tuiles de l'ancienne. 0x2222 = la
+    planche d'arrivée, 0x1111 était l'ancienne."""
+    assert sortie_sonde["appearance_vram"] == [0x2222]
+
+
 def test_un_acteur_sans_entree_ignore_le_changement_d_apparence(sortie_sonde):
     assert sortie_sonde["appearance_sans_entree"] == [0]
 

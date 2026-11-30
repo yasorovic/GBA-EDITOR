@@ -51,6 +51,11 @@ extern u8 g_drop_live;       /* au moins un compteur ci-dessus est non nul : le 
    du projet fixe la taille d'un bloc) ; un emplacement n'en porte qu'une à la fois. */
 extern u32 g_obj_state[];
 extern OamEntry g_oam_entries[];
+extern const s16* g_vram_base;   /* base de la fenêtre VRAM OBJ par entrée d'affichage (streaming) */
+/* Déclaration locale : la copie d'une frame OBJ en VRAM. Définie `static` dans
+   gba_engine.h (build réel, inclus avant ce header dans main.c) ou par une sonde de
+   test ; actor_set_appearance l'appelle pour recopier la frame d'une apparence activée. */
+static void obj_frame_upload(int tile, const void *sheet, int frame, int tpf);
 /* L'entrée OAM qu'un acteur affiche, par le lien `Actor.oam_entry` (cf.
    actor_types_static.h). Seuls les accesseurs de script passent par ici : le C
    émis au build connaît l'indice et adresse `g_oam_entries[k]` directement.
@@ -664,6 +669,12 @@ static inline void actor_set_appearance(Actor* s, int n) {
     o->frame = 0; o->timer = 0; o->anim_state = 0;
     o->frame_w = a->frame_w; o->frame_h = a->frame_h;
     o->pal_bank = a->pal_bank; o->facing_auto = a->facing_auto;
+    /* Streaming : l'apparence d'arrivée a sa PROPRE planche, la fenêtre VRAM garde
+       encore les tuiles de l'ancienne. Recopier sa frame de départ (0), sinon une
+       apparence qui tombe sur le même NUMÉRO de frame (le tick ne ré-uploade qu'au
+       changement de numéro), ou une apparence FIXE (qui ne tick jamais), afficherait
+       les tuiles de l'ancienne. Un tick ultérieur recalera et ré-uploadera au besoin. */
+    obj_frame_upload(g_vram_base[s->oam_entry], a->tiles, 0, a->tiles_per_frame);
 }
 static inline int actor_get_appearance(const Actor* s) { return actor_oam_entry(s)->appearance; }
 /* État courant, en LECTURE — comparable par son nom (self.anim == "Walk"),
@@ -1779,10 +1790,10 @@ static inline int grid_arrived(const unsigned char *dirs, int w, int h,
    pas à zéro. Aucun état, aucune grille, tout en entiers (isqrt pour la
    magnitude, dx*speed*256/dist pour la direction, comme actor_move_to). */
 
-/* nav_arrive : déplacement vers `target`, nul à `stop_radius`, puis ralenti
+/* nav_approach : déplacement vers `target`, nul à `stop_radius`, puis ralenti
    linéairement de 0 à `max_speed` entre stop_radius et slow_radius, et plein
    régime au-delà. Pour rejoindre un repère sans osciller autour. */
-static inline Vec2 nav_arrive(Vec2 position, Vec2 target,
+static inline Vec2 nav_approach(Vec2 position, Vec2 target,
                               int stop_radius, int slow_radius, int max_speed) {
     int dx = target.x - position.x, dy = target.y - position.y;
     int dist = isqrt(dx * dx + dy * dy);

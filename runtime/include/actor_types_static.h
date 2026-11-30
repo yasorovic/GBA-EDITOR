@@ -137,6 +137,11 @@ typedef struct AppearanceInit {
     u8 frame_w, frame_h;   /* taille de frame du sprite de cette apparence, en pixels */
     u8 pal_bank;           /* banque OBJ de sa palette */
     u8 facing_auto;        /* SpriteComponent.facing_auto de cette apparence */
+    u8 tiles_per_frame;    /* tuiles d'une frame : le re-DMA à l'activation (streaming) */
+    /* Planche ROM de cette apparence. La fenêtre VRAM ne garde qu'une frame ;
+       activer une apparence recopie sa frame de départ, sinon la fenêtre garderait
+       les tuiles de l'ancienne planche (cf. actor_set_appearance). */
+    const void* tiles;
 } AppearanceInit;
 
 typedef struct OamEntry {

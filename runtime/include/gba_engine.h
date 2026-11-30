@@ -27,7 +27,9 @@
 #define PAL_BG_RAM     ((vu16*)0x05000000)
 #define PAL_OBJ_RAM    ((vu16*)0x05000200)
 #endif
+#ifndef OBJ_VRAM   /* une sonde de test hôte y substitue un tableau, comme pour MAP_RAM */
 #define OBJ_VRAM       ((vu16*)0x06010000)
+#endif
 #define BGOFS(n)       (*((vu16*)(0x04000010+(n)*4)))
 #define BGVOFS(n)      (*((vu16*)(0x04000012+(n)*4)))
 

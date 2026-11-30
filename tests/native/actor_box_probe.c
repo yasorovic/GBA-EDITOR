@@ -13,6 +13,13 @@
    SORTIE — une ligne par vérification, « nom valeur… », lue par le test. */
 
 #include <stdio.h>
+
+/* Le moteur recopie en VRAM OBJ, à une adresse que cette machine n'a pas : la sonde
+   lui substitue un tableau (porte `#ifndef OBJ_VRAM`), pour relire ce qu'un re-DMA y
+   dépose lors de l'activation d'une apparence (streaming). */
+static unsigned short fake_obj_vram[1024 * 16];
+#define OBJ_VRAM ((vu16 *)fake_obj_vram)
+
 #include "gba_engine.h"
 #include "actor_types_static.h"
 #include "runtime_api_inline.h"
@@ -56,6 +63,12 @@ PoolCursor g_nth;
 const u8 *g_spool_part = 0;
 const AppearanceInit* g_appearance_init;
 OamEntry g_oam_entries[2];   /* l'affichage des acteurs : Actor.oam_entry en est l'indice */
+/* Fenêtre VRAM OBJ par entrée (streaming) : actor_set_appearance y recopie la frame
+   de départ de l'apparence d'arrivée. Deux planches à marqueur reconnaissable. */
+static const s16 vram_base_tbl[2] = { 4, 20 };
+const s16* g_vram_base = vram_base_tbl;
+static const unsigned short sheet_A[16] = { 0x1111 };
+static const unsigned short sheet_B[16] = { 0x2222 };
 
 /* La carte de collision vit dans main.c ; la sonde la remplace par un stub dont
    la réponse dit quelles coordonnées lui sont arrivées. */
@@ -272,15 +285,21 @@ int main(void) {
 
     /* Apparences : activer l'une repose les constantes du sprite d'arrivée et remet
        l'animation à zéro ; un acteur SANS entrée reste muet. */
-    static const AppearanceInit lignes[3] = { {16,16,3,1}, {32,24,7,0}, {8,8,2,1} };
+    static const AppearanceInit lignes[3] = {
+        {16,16,3,1, 1, sheet_A}, {32,24,7,0, 1, sheet_A}, {8,8,2,1, 1, sheet_B} };
     g_appearance_init = &lignes[1];                 /* la base n'est pas 0 : elle compte */
     OamEntry *o = &g_oam_entries[a->oam_entry];
     o->appearance_base = 1;                          /* « ligne 0 », plus un */
     o->anim_state = 4; o->frame = 9; o->timer = 5; o->frame_w = 99;
+    /* La fenêtre de `a` porte d'abord les tuiles de l'ancienne apparence (marqueur A). */
+    fake_obj_vram[g_vram_base[a->oam_entry] * 16] = 0x1111;
     actor_set_appearance(a, 1);                      /* ligne base+1 = lignes[2] */
     printf("appearance_set %d %d %d %d %d %d %d %d\n", actor_get_appearance(a),
            actor_get_anim(a), actor_get_frame(a), actor_get_frame_w(a),
            actor_get_frame_h(a), actor_get_pal(a), actor_get_facing_auto(a), o->timer);
+    /* Streaming : l'activation a recopié la planche de l'apparence d'arrivée (B) dans
+       la fenêtre, alors même que le numéro de frame (0) n'a pas changé. */
+    printf("appearance_vram %d\n", fake_obj_vram[g_vram_base[a->oam_entry] * 16]);
     b->oam_entry = -1;
     actor_set_appearance(b, 1);
     printf("appearance_sans_entree %d\n", actor_get_appearance(b));
