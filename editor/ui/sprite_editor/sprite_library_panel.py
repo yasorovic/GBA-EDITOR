@@ -125,6 +125,15 @@ class SpriteLibraryPanel(QWidget):
         self._anim_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._anim_tree.customContextMenuRequested.connect(self._on_anim_context_menu)
         self._anim_tree.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked)
+        # Réordonnancement des états par glisser-déposer, limité aux états : les
+        # directions n'ont pas le flag draggable (posé au peuplement). Le drop
+        # réécrit `sprite.states` puis persiste ; l'arbre est reconstruit depuis le
+        # modèle, seule source de vérité de l'ordre.
+        self._anim_tree.setDragEnabled(True)
+        self._anim_tree.setAcceptDrops(True)
+        self._anim_tree.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self._anim_tree.setDropIndicatorShown(True)
+        self._anim_tree.dropEvent = self._on_state_drop
         self._anim_tree.setToolTip(tooltip(
             title=label('spritelibrary.animation_states'), body=label('spritelibrary.animation_tree_tip')
         ))
@@ -219,11 +228,14 @@ class SpriteLibraryPanel(QWidget):
             state_item.setForeground(0, QColor(C.TEXT_HI))
             state_item.setIcon(0, _ico("anim_state", COLOR_DEFAULT))
             state_item.setData(0, Qt.ItemDataRole.UserRole, (state, None))
-            state_item.setFlags(state_item.flags() | Qt.ItemFlag.ItemIsEditable)
+            state_item.setFlags(state_item.flags()
+                                | Qt.ItemFlag.ItemIsEditable | Qt.ItemFlag.ItemIsDragEnabled)
             self._anim_tree.addTopLevelItem(state_item)
             state_item.setExpanded(fold_state.is_expanded(self._state_fold_key(state_item)))
 
-            for sd in state.directions:
+            # Les directions editables ouvrent l'etat avant leurs miroirs.
+            # Garder l'ordre du modele intact pour le runtime et la sauvegarde.
+            for sd in sorted(state.directions, key=lambda direction: direction.mirror_of is not None):
                 lbl = dir_label(sd)
                 sd_item = QTreeWidgetItem([f"    {lbl}"])
                 sd_item.setFont(0, QFont(T.UI, T.SM))
@@ -233,6 +245,10 @@ class SpriteLibraryPanel(QWidget):
                 # Mirror signalé par le texte grisé (fg) ; icône neutre.
                 sd_item.setIcon(0, _ico(_DIR_ICON_KEYS.get(sd.dir, "dir_omni"), COLOR_DEFAULT))
                 sd_item.setData(0, Qt.ItemDataRole.UserRole, (state, sd))
+                # Une direction ne se déplace pas et n'est pas cible de drop : le
+                # réordonnancement ne concerne que les états.
+                sd_item.setFlags(sd_item.flags()
+                                 & ~Qt.ItemFlag.ItemIsDragEnabled & ~Qt.ItemFlag.ItemIsDropEnabled)
                 state_item.addChild(sd_item)
 
         self._blocking = False
@@ -289,7 +305,10 @@ class SpriteLibraryPanel(QWidget):
             return
         state, sd = data
         if sd is None:
-            sd = state.directions[0] if state.directions else None
+            sd = next((direction for direction in state.directions
+                       if direction.mirror_of is None), None)
+            if sd is None and state.directions:
+                sd = state.directions[0]
         if sd is not None:
             self.direction_selected.emit(state, sd)
 
@@ -304,6 +323,50 @@ class SpriteLibraryPanel(QWidget):
         self._refresh_anim_tree(self._current_sprite, select=(new_state, None))
         # Un état naît nommé d'office et s'ouvre en renommage en place, comme un asset.
         QTimer.singleShot(0, lambda: self._rename_current_state())
+
+    def _on_state_drop(self, event):
+        """Lâcher d'un état glissé : réécrit l'ordre de `sprite.states` puis persiste.
+        Le drop est marqué IgnoreAction pour que Qt ne retire pas lui-même la ligne
+        source (cf. QAbstractItemView.startDrag) ; c'est nous qui réordonnons le
+        modèle, et l'arbre se reconstruit depuis lui."""
+        sprite = self._current_sprite
+        dragged = self._anim_tree.currentItem()
+        if sprite is None or dragged is None or dragged.parent() is not None:
+            event.ignore()
+            return
+        data = dragged.data(0, Qt.ItemDataRole.UserRole)
+        moved = data[0] if isinstance(data, tuple) else None
+        if moved is None or moved not in sprite.states:
+            event.ignore()
+            return
+
+        target = self._anim_tree.itemAt(event.position().toPoint())
+        if target is not None and target.parent() is not None:
+            target = target.parent()          # lâché sur une direction : vise son état
+        tdata = target.data(0, Qt.ItemDataRole.UserRole) if target is not None else None
+        anchor = tdata[0] if isinstance(tdata, tuple) else None
+
+        event.setDropAction(Qt.DropAction.IgnoreAction)
+        event.accept()
+        if anchor is moved:
+            return                            # lâché sur lui-même
+
+        order = [s for s in sprite.states if s is not moved]
+        if anchor is None or anchor not in order:
+            order.append(moved)               # lâché sous le dernier état / dans le vide
+        else:
+            insert = order.index(anchor)
+            if (self._anim_tree.dropIndicatorPosition()
+                    == QAbstractItemView.DropIndicatorPosition.BelowItem):
+                insert += 1
+            order.insert(insert, moved)
+
+        if all(a is b for a, b in zip(order, sprite.states)):
+            return                            # ordre inchangé
+        sprite.states[:] = order
+        if self._project:
+            get_dispatcher().save_sprite(sprite)
+        QTimer.singleShot(0, lambda: self._refresh_anim_tree(sprite, select=(moved, None)))
 
     # ── Sprites : import (le reste est porté par AssetLibrary/SPRITES) ──
 

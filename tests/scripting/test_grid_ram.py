@@ -477,19 +477,20 @@ def test_reachable_cost_at_arrived_emettent_leur_inline():
 
 # ── Navigation sans grille : arrive, keep_distance ────────────────
 
-def test_arrive_et_keep_distance_passent():
-    assert _erreurs("local d = navigation:arrive(self.position, self.position, 8, 48, 2)") == []
+def test_approach_et_keep_distance_passent():
+    assert _erreurs("local d = navigation:approach(self.position, self.position, 8, 48, 2)") == []
     assert _erreurs("local d = navigation:keep_distance(self.position, self.position, 16, 64, 2)") == []
+    assert _erreurs("local d = navigation:arrive(self.position, self.position, 8, 48, 2)")
 
 
-def test_arrive_prend_cinq_arguments():
-    (msg,) = _erreurs("local d = navigation:arrive(self.position, self.position, 8, 48)")
+def test_approach_prend_cinq_arguments():
+    (msg,) = _erreurs("local d = navigation:approach(self.position, self.position, 8, 48)")
     assert ("takes 5 argument(s)" in msg
-            and ":arrive(position, target, stop_radius, slow_radius, max_speed)" in msg)
+            and ":approach(position, target, stop_radius, slow_radius, max_speed)" in msg)
 
 
-def test_arrive_refuse_une_cible_non_vec2():
-    (msg,) = _erreurs("local d = navigation:arrive(self.position, 3, 8, 48, 2)")
+def test_approach_refuse_une_cible_non_vec2():
+    (msg,) = _erreurs("local d = navigation:approach(self.position, 3, 8, 48, 2)")
     assert "the second argument, the target," in msg
 
 
@@ -498,9 +499,9 @@ def test_keep_distance_refuse_une_position_non_vec2():
     assert "the first argument, the position," in msg
 
 
-def test_arrive_et_keep_distance_emettent_leur_inline():
-    assert "nav_arrive(actor_get_position(self), actor_get_position(self), 8, 48, 2)" in _emis(
-        "local d = navigation:arrive(self.position, self.position, 8, 48, 2)")
+def test_approach_et_keep_distance_emettent_leur_inline():
+    assert "nav_approach(actor_get_position(self), actor_get_position(self), 8, 48, 2)" in _emis(
+        "local d = navigation:approach(self.position, self.position, 8, 48, 2)")
     assert "nav_keep_distance(actor_get_position(self), actor_get_position(self), 16, 64, 2)" in _emis(
         "local d = navigation:keep_distance(self.position, self.position, 16, 64, 2)")
 
@@ -526,7 +527,7 @@ def _inline_du_moteur() -> str:
                       r"static inline int grid_cost_at\(.*?\n\}\n",
                       r"static inline int grid_arrived\(.*?\n\}\n",
                       r"static inline int isqrt\(.*?\n\}\n",
-                      r"static inline Vec2 nav_arrive\(.*?\n\}\n",
+                      r"static inline Vec2 nav_approach\(.*?\n\}\n",
                       r"static inline Vec2 nav_keep_distance\(.*?\n\}\n"):
         trouve = re.search(signature, source, re.S)
         assert trouve, f"inline introuvable dans runtime_api_inline.h : {signature}"
@@ -597,7 +598,7 @@ def test_la_sonde_ecrit_et_relit_dans_le_c_emis(tmp_path):
             expr = expr.replace(lit, arg)
         return expr
 
-    arrive = _steer("navigation:arrive(vec2(901, 902), vec2(903, 904), 905, 906, 907)", "nav_arrive(")
+    arrive = _steer("navigation:approach(vec2(901, 902), vec2(903, 904), 905, 906, 907)", "nav_approach(")
     keep = _steer("navigation:keep_distance(vec2(901, 902), vec2(903, 904), 905, 906, 907)",
                   "nav_keep_distance(")
     (tmp_path / "grid_ram_expr.h").write_text(
@@ -618,7 +619,7 @@ def test_la_sonde_ecrit_et_relit_dans_le_c_emis(tmp_path):
         "#define GRID_RAM_REACH(px, py) " + reach + "\n"
         "#define GRID_RAM_COST(px, py) " + cost + "\n"
         "#define GRID_RAM_ARRIVED(px, py) " + arrived + "\n"
-        "#define GRID_RAM_ARRIVE(px, py, tx, ty, a, b, c) " + arrive + "\n"
+        "#define GRID_RAM_APPROACH(px, py, tx, ty, a, b, c) " + arrive + "\n"
         "#define GRID_RAM_KEEP(px, py, tx, ty, a, b, c) " + keep + "\n", encoding="utf-8")
 
     binaire = tmp_path / "grid_ram_probe"
@@ -689,7 +690,7 @@ def test_la_sonde_ecrit_et_relit_dans_le_c_emis(tmp_path):
     assert sortie["COST"].split() == ["5", "-1"]
     # arrived sur le champ de flux : la source (1, 1) vaut 4 (arrivé), une autre case non.
     assert sortie["ARRIVED"].split() == ["1", "0"]
-    # arrive : déplacement rendu en sous-pixels Q8 (256 = un pixel). Rampe à
+    # approach : déplacement rendu en sous-pixels Q8 (256 = un pixel). Rampe à
     # mi-approche (dist 50, stop 10, slow 100 -> speed 4 -> 30*4*256/50=614,
     # 40*4*256/50=819), plein régime (slow 40 -> speed 10 -> 1536, 2048), et nul
     # dans le rayon d'arrêt.

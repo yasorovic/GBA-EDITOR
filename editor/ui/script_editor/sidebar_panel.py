@@ -15,7 +15,7 @@ from ui.common.labels import label
 from ui.common.tooltip import tooltip
 from .colors import _BG, _BG_HDR, _BORDER, _TEXT_DIM, _TEXT_NORM, _C_API, _C_REF, _C_EVENT, _C_BEHAVIOR
 from .sidebar_widgets import (
-    _Section, _EntryButton, _group_label,
+    _Section, _EntryButton, ApiEntry, _group_label,
     _BTN_BASE, _BTN_API, _BTN_REF, _BTN_BEHAVIOR, _BTN_EVENT_DEFINED, _event_tooltip,
 )
 
@@ -120,10 +120,25 @@ class SidebarPanel(QWidget):
                 and any(sep in snippet_head for sep in (".", ":")):
             raw = f"{snippet_head}{paren}{tail}" if paren else snippet_head
         snippet = entry.get("snippet", entry.get("label", ""))
-        btn = _EntryButton(f"  {raw}", _BTN_API, tooltip(**tooltip_parts(entry)))
-        btn.search_text = raw.lower()      # la forme complète : « spawn » ou « actor » trouvent
-        btn.clicked.connect(lambda _, s=snippet: self.snippet_requested.emit(s))
+        name = raw.partition("(")[0]
+        btn = ApiEntry(name, entry.get("return_type", ""), entry.get("arguments", []),
+                       snippet, tooltip(**tooltip_parts(entry)),
+                       property_entry="(" not in snippet,
+                       description=entry.get("description", ""),
+                       access=entry.get("access", ""))
+        btn.search_text = raw.lower() + " " + btn.search_text
+        btn.snippet_requested.connect(self.snippet_requested.emit)
+        btn.expanded.connect(self._collapse_other_api_entries)
         return btn
+
+    def _collapse_other_api_entries(self, opened):
+        for sec in self._api_sections:
+            for sub in sec._body_children():
+                if hasattr(sub, "_body_layout"):
+                    for i in range(sub._body_layout.count()):
+                        entry = sub._body_layout.itemAt(i).widget()
+                        if isinstance(entry, ApiEntry) and entry is not opened:
+                            entry.collapse()
 
     def _build_api_sections(self):
         from scripting.api_reference import get_sections

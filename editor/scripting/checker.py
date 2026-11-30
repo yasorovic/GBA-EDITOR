@@ -1040,7 +1040,7 @@ class Checker:
         "reachable": ((2,), "reachable(cost_map, position)"),
         "cost_at": ((2,), "cost_at(cost_map, position)"),
         "arrived": ((2,), "arrived(flow, position)"),
-        "arrive": ((5,), "arrive(position, target, stop_radius, slow_radius, max_speed)"),
+        "approach": ((5,), "approach(position, target, stop_radius, slow_radius, max_speed)"),
         "keep_distance": ((5,), "keep_distance(position, target, min_distance, max_distance, speed)"),
     }
     # Plafond du scratch interne de `flow_to` (cf. GRID_TARGET_MAX dans
@@ -1316,14 +1316,14 @@ class Checker:
         if not self._is_vec2(args[1]):
             self._nav_bad_vec2("arrived", "the second argument")
 
-    def _check_nav_arrive(self, args: list) -> None:
-        """`arrive(position, target, stop_radius, slow_radius, max_speed)` → vec2 : le
+    def _check_nav_approach(self, args: list) -> None:
+        """`approach(position, target, stop_radius, slow_radius, max_speed)` → vec2 : le
         déplacement vers `target`, sans grille. Les deux premiers sont des positions
         monde (vec2) ; le reste, des entiers (rayons et vitesse)."""
         if not self._is_vec2(args[0]):
-            self._nav_bad_vec2("arrive", "the first argument, the position,")
+            self._nav_bad_vec2("approach", "the first argument, the position,")
         if not self._is_vec2(args[1]):
-            self._nav_bad_vec2("arrive", "the second argument, the target,")
+            self._nav_bad_vec2("approach", "the second argument, the target,")
 
     def _check_nav_keep_distance(self, args: list) -> None:
         """`keep_distance(position, target, min_distance, max_distance, speed)` → vec2 :

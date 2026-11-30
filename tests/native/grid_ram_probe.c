@@ -185,9 +185,9 @@ int main(void) {
     /* arrive from (0,0) to (30,40), dist 50 : move returned in Q8 sub-pixels
      * (256 = one pixel). Ramp (stop 10, slow 100 -> speed 4 -> (614,819)), full
      * speed (slow 40 -> speed 10 -> (1536,2048)), inside stop -> (0,0). */
-    Vec2 ar = GRID_RAM_ARRIVE(0, 0, 30, 40, 10, 100, 10);
-    Vec2 af = GRID_RAM_ARRIVE(0, 0, 30, 40, 10, 40, 10);
-    Vec2 az = GRID_RAM_ARRIVE(0, 0, 3, 4, 10, 100, 10);
+    Vec2 ar = GRID_RAM_APPROACH(0, 0, 30, 40, 10, 100, 10);
+    Vec2 af = GRID_RAM_APPROACH(0, 0, 30, 40, 10, 40, 10);
+    Vec2 az = GRID_RAM_APPROACH(0, 0, 3, 4, 10, 100, 10);
     printf("ARRIVE %d %d %d %d %d %d\n", ar.x, ar.y, af.x, af.y, az.x, az.y);
 
     /* keep_distance (Q8 sub-pixels) : (0,0) in the band, close in past max

@@ -488,7 +488,7 @@ RUNTIME_API: dict[str, ApiFunc] = {
              "solid map tiles (walls), sliding along the free axis. The sub-pixel part is "
              "kept, so a move slower than one pixel per frame accumulates instead of "
              "rounding to zero. You normally get `delta` from a navigation helper "
-             "(direction_at, arrive, keep_distance), already at this scale. Returns true if "
+             "(direction_at, approach, keep_distance), already at this scale. Returns true if "
              "a wall stopped part of the move. Unlike `move`, it reacts to the map; "
              "actor-vs-actor separation stays the job of block-response shapes. Ex: "
              "self:move_and_collide(navigation:direction_at(flow, self.position) * 2)"),
@@ -1428,8 +1428,8 @@ RUNTIME_API: dict[str, ApiFunc] = {
             "navigation:arrived(flow, position). Distinguishes 'at destination' from 'no "
             "direction possible', which both give the zero vector with direction_at.",
     ),
-    "navigation.arrive": ApiFunc(
-        lua_name="navigation.arrive", c_func="_nav_arrive",   # vitrine
+    "navigation.approach": ApiFunc(
+        lua_name="navigation.approach", c_func="_nav_approach",   # vitrine
         params=[Param("position", PARAM_VEC2, doc="The agent's world position, a vec2."),
                 Param("target", PARAM_VEC2, doc="The world position to reach, a vec2."),
                 Param("stop_radius", PARAM_INT, doc="Distance at which the move becomes (0, 0)."),

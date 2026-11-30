@@ -318,7 +318,7 @@ Une grille est un **type de donnée** : lire, écrire, découper. L'**analyse de
 
 **Déplacement sans grille.** La navigation calcule aussi un déplacement à partir de **positions** seules, sans carte : elle rend un `vec2` de déplacement (en pixels), **sans état** et **sans grille**, que le script applique avec `self:move_and_collide(delta)`. Les positions sont en **monde** (vec2) ; tout est calculé en entiers.
 
-- `navigation:arrive(position, target, stop_radius, slow_radius, max_speed)` rend le déplacement vers `target` : **nul** dans `stop_radius`, puis **ralenti** linéairement jusqu'à `max_speed` entre `stop_radius` et `slow_radius`, et plein régime au-delà. Rejoindre un repère sans osciller autour. Ex : `self:move_and_collide(navigation:arrive(self.position, p.position, 8, 48, 2))`.
+- `navigation:approach(position, target, stop_radius, slow_radius, max_speed)` rend le déplacement vers `target` : **nul** dans `stop_radius`, puis **ralenti** linéairement jusqu'à `max_speed` entre `stop_radius` et `slow_radius`, et plein régime au-delà. Rejoindre un repère sans osciller autour. Ex : `self:move_and_collide(navigation:approach(self.position, p.position, 8, 48, 2))`.
 - `navigation:keep_distance(position, target, min_distance, max_distance, speed)` **rapproche** au-delà de `max_distance`, **éloigne** sous `min_distance`, et rend `(0, 0)` dans la bande voulue. Un ennemi à distance, un compagnon, une zone de confort, sans règle de combat.
 
 ## Script

@@ -62,11 +62,11 @@ directement un déplacement, sans état :
 function on_update()
     local joueur = actor:get("Player")
     -- Foncer, puis ralentir en approchant pour ne pas osciller autour de la cible :
-    self:move_and_collide(navigation:arrive(self.position, joueur.position, 4, 24, 2))
+    self:move_and_collide(navigation:approach(self.position, joueur.position, 4, 24, 2))
 end
 ```
 
-`navigation:arrive(position, cible, rayon_arret, rayon_ralenti, vitesse_max)` rend `(0, 0)` sous le
+`navigation:approach(position, cible, rayon_arret, rayon_ralenti, vitesse_max)` rend `(0, 0)` sous le
 rayon d'arrêt, puis une vitesse qui monte progressivement.
 
 `navigation:keep_distance(position, cible, min, max, vitesse)` tient une **distance** : l'acteur se

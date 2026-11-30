@@ -2688,9 +2688,9 @@ class CodeGen:
 
     # Navigation sans grille : des positions vec2 en entrée, un vec2 en sortie ;
     # aucune grille à résoudre, juste les expressions d'arguments.
-    def _emit_nav_arrive(self, args: list) -> str:
+    def _emit_nav_approach(self, args: list) -> str:
         a = [self._expr(x) for x in args]
-        return f"nav_arrive({a[0]}, {a[1]}, {a[2]}, {a[3]}, {a[4]})"
+        return f"nav_approach({a[0]}, {a[1]}, {a[2]}, {a[3]}, {a[4]})"
 
     def _emit_nav_keep_distance(self, args: list) -> str:
         a = [self._expr(x) for x in args]
@@ -3727,7 +3727,7 @@ _CALL_CUSTOM: dict = {
     "navigation.reachable":        CodeGen._emit_nav_reachable,
     "navigation.cost_at":          CodeGen._emit_nav_cost_at,
     "navigation.arrived":          CodeGen._emit_nav_arrived,
-    "navigation.arrive":           CodeGen._emit_nav_arrive,
+    "navigation.approach":         CodeGen._emit_nav_approach,
     "navigation.keep_distance":    CodeGen._emit_nav_keep_distance,
     "actor.get":   CodeGen._emit_get_actor,
     # `pressed`/`released` n'ont plus de cas particulier depuis que les

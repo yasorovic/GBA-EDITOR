@@ -1,7 +1,7 @@
 """ui/script_editor/sidebar_widgets.py : briques réutilisables de la sidebar (section, sous-section, bouton d'entrée)."""
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QSizePolicy
 from PyQt6.QtGui import QFont, QIcon
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, pyqtSignal
 
 from ui.common.theme import C, T
 from ui.common.labels import label
@@ -211,7 +211,7 @@ class _Section(QWidget):
         for w in self._body_children():
             if isinstance(w, _SubSection):
                 hit = w.apply_filter(query, section_hit)
-            elif isinstance(w, _EntryButton):
+            elif isinstance(w, (_EntryButton, ApiEntry)):
                 hit = section_hit or query in w.search_text
                 w.setVisible(hit)
             else:                       # intertitre : suit le titre seul
@@ -273,7 +273,7 @@ class _SubSection(QWidget):
 
         title_lbl = QLabel(title)
         title_lbl.setStyleSheet(
-            f"color:{_C_SUB};background:transparent;"
+            f"color:{_TEXT_NORM};background:transparent;"
             f"font-family:{T.UI_STACK};font-size:{T.SM}pt;font-weight:bold;"
         )
         hl.addWidget(title_lbl, 1)
@@ -331,7 +331,7 @@ class _SubSection(QWidget):
         all_hit = parent_hit or query in self._title.lower()
         any_hit = all_hit
         for w in children:
-            hit = all_hit or (isinstance(w, _EntryButton) and query in w.search_text)
+            hit = all_hit or (isinstance(w, (_EntryButton, ApiEntry)) and query in w.search_text)
             w.setVisible(hit)
             any_hit = any_hit or hit
         self.setVisible(any_hit)
@@ -366,3 +366,173 @@ class _EntryButton(QPushButton):
         if self._icon_key:
             from ui.common.icons import get as _ico
             self.setIcon(_ico(self._icon_key, color))
+
+
+class _ApiName(QLabel):
+    """Nom compact, avec forme intégrale dans le détail et l'infobulle."""
+
+    clicked = pyqtSignal()
+
+    def __init__(self, name: str):
+        super().__init__(name)
+        self.api_name = name
+        self.setWordWrap(False)
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        font = QFont(T.CODE)
+        font.setPixelSize(T.MD)
+        self.setFont(font)
+        self.setStyleSheet(
+            f"QLabel{{color:{_C_API};background:transparent;}}"
+            f"QLabel:hover{{color:{_TEXT_HI};}}"
+        )
+
+    def resizeEvent(self, event):
+        name = self.fontMetrics().elidedText(
+            self.api_name, Qt.TextElideMode.ElideRight, self.width())
+        if self.text() != name:
+            self.setText(name)
+        super().resizeEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+
+class ApiEntry(QWidget):
+    """Ligne compacte ; le bouton d'information ouvre le détail de l'API."""
+
+    snippet_requested = pyqtSignal(str)
+    expanded = pyqtSignal(object)
+
+    def __init__(self, name: str, return_type: str, arguments: list[tuple[str, str, str]],
+                 snippet: str, tooltip_html: str, parent=None, property_entry: bool = False,
+                 description: str = "", access: str = ""):
+        super().__init__(parent)
+        self.search_text = (name + " " + " ".join(arg[0] for arg in arguments)).lower()
+        self._snippet = snippet
+        self._arguments = arguments
+        self._property_entry = property_entry
+        self._description = description
+        self._access = access
+        self._expanded = False
+        self._hovered = False
+        self.setObjectName("apiEntry")
+        self.setStyleSheet(
+            f"QWidget#apiEntry{{background:{_BG};border:none;}}"
+            f"QWidget#apiEntry:hover{{background:{_BG_HOVER};}}"
+        )
+        root = QVBoxLayout(self)
+        root.setContentsMargins(16, 1, 7, 1)
+        root.setSpacing(0)
+        head = QHBoxLayout()
+        head.setSpacing(5)
+        self.name_label = _ApiName(name)
+        self.name_label.setToolTip(tooltip_html)
+        self.name_label.clicked.connect(lambda: self.snippet_requested.emit(self._snippet))
+        head.addWidget(self.name_label, 1)
+        self.result_label = QLabel(return_type if return_type != "void" else "")
+        result_font = QFont(T.CODE)
+        result_font.setPixelSize(T.SM)
+        self.result_label.setFont(result_font)
+        self.result_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+        self.result_label.setStyleSheet(f"color:{_TEXT_DIM};background:transparent;border:none;")
+        self.result_label.setToolTip(tooltip_html)
+        head.addWidget(self.result_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._info = QPushButton("?")
+        self._info.setFixedSize(20, 22)
+        info_font = QFont(T.UI)
+        info_font.setPixelSize(T.LG)
+        info_font.setBold(True)
+        self._info.setFont(info_font)
+        self._info.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._info.setToolTip(tooltip_html)
+        self._info.clicked.connect(self.toggle_details)
+        head.addWidget(self._info)
+        root.addLayout(head)
+        self._details = QWidget()
+        self._details.setStyleSheet(
+            f"background:{_BG_HDR};border:none;border-left:2px solid {_C_API};"
+        )
+        body = QVBoxLayout(self._details)
+        body.setContentsMargins(9, 7, 7, 8)
+        body.setSpacing(3)
+        root.addWidget(self._details)
+        self._details.hide()
+        self._update_info_style()
+
+    def _update_info_style(self):
+        color = _C_API if self._expanded else _TEXT_DIM if self._hovered else "transparent"
+        self._info.setStyleSheet(
+            f"QPushButton{{color:{color};border:none;background:transparent;}}"
+            f"QPushButton:hover,QPushButton:focus{{color:{_C_API};background:{_BG_HOVER};}}"
+        )
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self._update_info_style()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self._update_info_style()
+        super().leaveEvent(event)
+
+    def _populate_details(self):
+        layout = self._details.layout()
+        for arg_name, arg_type, explanation in self._arguments:
+            row = QHBoxLayout()
+            name = QLabel(arg_name)
+            name.setFont(QFont(T.CODE, T.XS))
+            name.setStyleSheet(f"color:{_TEXT_NORM};background:transparent;border:none;")
+            name.setToolTip(explanation)
+            row.addWidget(name, 1)
+            if arg_type:
+                typ = QLabel(arg_type)
+                typ.setFont(QFont(T.CODE, T.XS))
+                typ.setStyleSheet(f"color:{_TEXT_DIM};background:transparent;border:none;")
+                typ.setToolTip(explanation)
+                row.addWidget(typ)
+            layout.addLayout(row)
+        if self._description:
+            summary = self._description.split(". ", 1)[0].strip()
+            description = QLabel(summary)
+            description.setWordWrap(True)
+            font = QFont(T.UI)
+            font.setPixelSize(T.MD)
+            description.setFont(font)
+            description.setStyleSheet(f"color:{_TEXT_DIM};background:transparent;border:none;")
+            description.setToolTip(self._description)
+            layout.addWidget(description)
+        if self._access:
+            access = QLabel(self._access)
+            access_font = QFont(T.UI, T.SM)
+            access_font.setItalic(True)
+            access.setFont(access_font)
+            access.setStyleSheet(f"color:{_C_REF};background:transparent;border:none;")
+            layout.addWidget(access)
+
+    def toggle_details(self):
+        self._expanded = not self._expanded
+        if self._expanded and self._details.layout().count() == 0:
+            self._populate_details()
+        self._details.setVisible(self._expanded)
+        self._update_info_style()
+        if self._expanded:
+            self.expanded.emit(self)
+        else:
+            self._info.clearFocus()
+
+    def collapse(self):
+        if self._expanded:
+            self.toggle_details()

@@ -359,10 +359,10 @@ class SpriteRightPanel(QWidget):
         self._state.directions = new_dirs or [StateDirection()]
         self._save()
 
-        # Une direction tout juste créée doit devenir visible immédiatement
-        # dans l'arbre de gauche et le canvas central — sinon ceux-ci
-        # continuent d'afficher/peindre l'ancienne direction sélectionnée.
+        # Une direction tout juste creee devient visible immediatement. Si
+        # c'est un miroir, ouvrir sa source pour garder le canvas editable.
         if added_dirs:
-            added_sd = next((d for d in self._state.directions if d.dir == added_dirs[0]), None)
+            selected_dir = mirrors[added_dirs[0]][0] if added_dirs[0] in mirrors else added_dirs[0]
+            added_sd = next((d for d in self._state.directions if d.dir == selected_dir), None)
             if added_sd is not None:
                 self.direction_added.emit(self._state, added_sd)

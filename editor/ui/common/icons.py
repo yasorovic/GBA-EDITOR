@@ -215,6 +215,7 @@ _REGISTRY: dict[str, tuple[str, str]] = {
     "ev_collide":            ("mdi.hexagon-outline",         "⬡"),
     "ev_collision_enter":    ("mdi.login-variant",           "→"),
     "ev_tile_collide":       ("mdi.grid",                    "▦"),
+    "ev_crushed":            ("mdi.arrow-collapse-horizontal", "→|←"),
     "ev_collision_exit":     ("mdi.logout-variant",          "←"),
     "ev_interact":           ("mdi.hand-pointing-right",     "☞"),
     "ev_destroy":            ("mdi.trash-can-outline",       "✕"),

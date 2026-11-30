@@ -250,7 +250,7 @@ _FUNC_HOME: dict[str, str] = {
     "navigation.make_flow": "Navigation", "navigation.flow_to": "Navigation",
     "navigation.direction_at": "Navigation", "navigation.reachable": "Navigation",
     "navigation.cost_at": "Navigation", "navigation.arrived": "Navigation",
-    "navigation.arrive": "Navigation", "navigation.keep_distance": "Navigation",
+    "navigation.approach": "Navigation", "navigation.keep_distance": "Navigation",
     # Lecture de la carte : l'ancienne méthode de boîte reste compatible mais
     # vit avec son équivalent direct `collision:tile_at`.
     "collision_shape:get_collision_tile": "Collision",
@@ -429,11 +429,40 @@ def _fix_permuted(entry: dict, name: str) -> dict:
     return {**entry, "label": gen["label"], "snippet": gen["snippet"]}
 
 
+# `variadic` sert aussi aux signatures à argument optionnel. Le panneau ne
+# doit pas confondre ces cas avec une liste arbitraire de valeurs.
+_EXTRA_ARGUMENTS: dict[str, tuple[str, str, str] | None] = {
+    "signal.emit": ("payload", "values", "Optional signal payload."),
+    "actor.spawn": ("options", "table", "Optional initial export values."),
+    "actor.get": ("index", "int", "Use instead of a name, or with a prefab name to select an instance (1-based)."),
+    "actor.count": ("prefab", "string", "Optional prefab name to count its instances."),
+    "actor.clear": ("prefab", "string", "Name of the prefab to clear."),
+    "input.held": ("frames", "int", "Optional minimum hold duration."),
+    "input.get_axis": ("y", "string", "Optional second axis; returns a vec2 when present."),
+    "grid": ("step", "int", "Optional cell step in pixels."),
+    "navigation.spread_from": ("blockers", "grid", "Optional blockers grid."),
+    "navigation.flow_to": None,  # `budget` figure déjà dans les paramètres.
+    "debug.log": ("values", "string | int", "Values to write to the debug log."),
+}
+
 def _mark_layer(entry: dict, name: str) -> dict:
     """Pose `engine` sur une entrée : vrai pour la couche moteur (`_ENGINE_KEYS`),
     faux pour l'itération (le défaut). `name` est la clé API : le préfixe du
     libellé pour une fonction, la clé pointée pour une propriété (`blend.mode`)."""
     entry["engine"] = name in _ENGINE_KEYS
+    # La présentation et l'insertion lisent le catalogue, y compris si le JSON
+    # de rangement garde une ancienne description ou un retour rédigé.
+    func = RUNTIME_API.get(name)
+    if func is not None:
+        entry["return_type"] = func.ret
+        entry["arguments"] = [(p.name, p.ptype, p.doc) for p in func.params]
+        if func.variadic:
+            extra = _EXTRA_ARGUMENTS.get(name)
+            if extra is not None:
+                entry["arguments"].append(extra)
+    elif name in RUNTIME_PROPS:
+        entry["return_type"] = RUNTIME_PROPS[name].ptype
+        entry["arguments"] = []
     if name in _DISPLAY_LABELS:
         entry["label"] = _DISPLAY_LABELS[name]
     # L'ancre se dérive de la CLÉ du catalogue : le JSON écrit `self:move_to`, le catalogue
