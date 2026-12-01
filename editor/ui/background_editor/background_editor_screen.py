@@ -1836,21 +1836,10 @@ class BgPropertiesPanel(QWidget):
         dst = replace_source(self._project, self._ba, label("bgedit.choose_image"), label('bgedit.images_png'), self)
         if dst is None:
             return
+        # « Remplacer l'image » ne change QUE la source : la config du fond (canvas, pose, taille, mode, palettes,
+        # compression) reste celle que l'auteur a réglée. Seul l'input est ré-encodé avec ces réglages inchangés.
         self._ba.asset = self._project.asset_rel(dst)
-        # Le canvas et la pose se disent pour l'ANCIENNE image : sur la nouvelle ils
-        # désigneraient autre chose.
-        self._ba.canvas_size = self._ba.image_pos = self._ba.image_size = None
-        self._ba.palette_overrides = {}      # ils visaient les palettes dérivées de l'ANCIENNE image (les ajoutées restent)
-        # Ré-auto-détecter le mode pour la nouvelle image (pivot indexé/non-indexé).
-        from core.bg_import import detect_import_mode
-        try:
-            d = detect_import_mode(dst)
-            token = d["token"]
-            if d["warning"]:
-                QMessageBox.information(self, label("bgedit.import_title"), d["warning"])
-        except Exception:
-            token = self._cur_mode_token()
-        self.recompress_requested.emit(self._ba, dst, token, self._ba.dither)
+        self.recompress_requested.emit(self._ba, dst, self._cur_mode_token(), self._ba.dither)
 
 
 # ── Écran ───────────────────────────────────────────────────────────────────

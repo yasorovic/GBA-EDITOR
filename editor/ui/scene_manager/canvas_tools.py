@@ -254,20 +254,16 @@ class CollisionSlopeTool(BaseTool):
     def activate(self):
         self._view.setDragMode(QGraphicsView.DragMode.NoDrag)
         self._view.setCursor(Qt.CursorShape.CrossCursor)
-        if self._view.collision_overlay:
-            self._view.collision_overlay.setVisible(True)
 
     def deactivate(self):
+        # La visibilité de la surface Collision a une source de vérité unique :
+        # _on_tool_changed (scene_canvas). L'outil ne gère que son propre aperçu ;
+        # toucher la visibilité ici la masquerait au passage pente → pinceau, dont
+        # le set_tool déclenche ce deactivate après avoir rendu l'overlay visible.
         self._view.unsetCursor()
         overlay = self._view.collision_overlay
-        if not overlay:
-            return
-        overlay.set_preview(None)
-        scene = self._view.scene()
-        if not (getattr(scene, "_collision_view", False)
-                or getattr(scene, "_collision_index_view", False)
-                or getattr(scene, "_collision_normals_view", False)):
-            overlay.setVisible(False)
+        if overlay:
+            overlay.set_preview(None)
 
     def on_press(self, pos: QPointF, e) -> bool:
         overlay = self._view.collision_overlay

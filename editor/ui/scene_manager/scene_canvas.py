@@ -444,6 +444,9 @@ class SceneEditor(QWidget):
         self._canvas_w = GBA_W
         self._canvas_h = GBA_H
         self._show_all_boxes = False
+        # Peindre la collision allume le toggle « Collisions » du haut ; on
+        # mémorise son état d'avant pour le rétablir en quittant la peinture.
+        self._collision_view_before_paint: Optional[bool] = None
         # Masques purement éditoriaux, alimentés par le sidecar du Scene Tree.
         self._editor_hidden_members: set[str] = set()
         # Sauvegarde coalescée : un nudge clavier maintenu (auto-repeat) ne doit
@@ -1007,7 +1010,19 @@ class SceneEditor(QWidget):
         self._show_all_boxes = checked
         self._update_actor_box_overlay()
 
+    def _set_collision_view_checked(self, checked: bool):
+        """Aligne le toggle « Collisions » du bandeau haut et l'overlay. Le
+        bouton porte son état coché par QSS :checked, donc sûr sous blockSignals."""
+        self._chk_collision_view.blockSignals(True)
+        self._chk_collision_view.setChecked(checked)
+        self._chk_collision_view.blockSignals(False)
+        self._gba_scene.set_collision_view(checked)
+
     def _on_collision_view_toggle(self, checked: bool):
+        # Basculer le toggle à la main pendant la peinture redéfinit l'état à
+        # rétablir en sortie : l'auteur a le dernier mot sur ce qu'il verra après.
+        if self._collision_view_before_paint is not None:
+            self._collision_view_before_paint = checked
         self._gba_scene.set_collision_view(checked)
 
     def _on_collision_index_toggle(self, checked: bool):
@@ -1061,13 +1076,20 @@ class SceneEditor(QWidget):
 
         if not tool_id.startswith("paint_"):
             self._gba_scene.grid_overlay.setVisible(False)
-        if not (tool_id.startswith("paint_")
-                and getattr(self, '_paint_surface', '') == 'collision'):
-            scene = self._gba_scene
-            if not (getattr(scene, "_collision_view", False)
-                    or getattr(scene, "_collision_index_view", False)
-                    or getattr(scene, "_collision_normals_view", False)):
-                scene.collision_overlay.setVisible(False)
+        # L'affichage de la collision a une source de vérité unique : le toggle
+        # « Collisions » du bandeau haut (_collision_view). Peindre la collision
+        # l'allume ; quitter la peinture rétablit son état d'avant. L'overlay
+        # suit ce flag via _sync_collision_overlay, jamais par un setVisible direct.
+        coll_paint = (tool_id.startswith("paint_")
+                      and getattr(self, '_paint_surface', '') == 'collision')
+        if coll_paint:
+            if self._collision_view_before_paint is None:
+                self._collision_view_before_paint = bool(
+                    getattr(self._gba_scene, '_collision_view', False))
+            self._set_collision_view_checked(True)
+        elif self._collision_view_before_paint is not None:
+            self._set_collision_view_checked(self._collision_view_before_paint)
+            self._collision_view_before_paint = None
 
         match tool_id:
             case t if t.startswith("paint_"):
@@ -1078,7 +1100,6 @@ class SceneEditor(QWidget):
                     slope_mode = ("collision_slope_inv" if value == _COLLISION_SLOPE_CEILING
                                   else "collision_slope")
                     self._gba_view.set_tool(CollisionSlopeTool(self._gba_view, slope_mode))
-                    self._gba_scene.collision_overlay.setVisible(True)
                     self._canvas_container.set_inpaint_strip_visible(True)
                     return
                 from ui.scene_manager.canvas_tools import GridPaintTool
@@ -1108,7 +1129,6 @@ class SceneEditor(QWidget):
                         read=overlay.tile_at, write=overlay.set_tile,
                         bounds=lambda: (max((len(row) for row in cells), default=0), len(cells)))
                     persist = self._on_collision_painted
-                    overlay.setVisible(True)
                 if surface is not None:
                     self._gba_view.set_tool(GridPaintTool(
                         self._gba_view, surface, mode,
