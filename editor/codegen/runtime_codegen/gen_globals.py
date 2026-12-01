@@ -51,6 +51,11 @@ def globals_lines(p, all_scene_data: list[dict], scene_pis: list, n_actors: int,
         # repointée par scene_init sur la table de la scène (cf. `_vram_base_table_lines`).
         # Hors de `OamEntry` : la base est constante par scène, et la struct reste minimale.
         "const s16* g_vram_base;   /* OBJ VRAM window base per display entry (active scene) */",
+        # Frame actuellement présente dans la fenêtre VRAM de chaque entrée (streaming). -1 =
+        # fenêtre périmée / inconnue (début de scène, spawn, changement d'apparence) : le prochain
+        # rendu À L'ÉCRAN recopie la frame courante. Source de vérité unique de « ce qu'il y a dans
+        # la fenêtre » : un acteur qui anime HORS écran ne recopie rien tant qu'il n'est pas vu.
+        f"s16 g_last_frame[{n_oam_entries}] EWRAM_BSS;",
     ]
     # SoundFxComponent en trigger="on_destroy" — tables PAR SCÈNE indexées par
     # TAG, plus un pointeur que chaque scene_init fait pointer sur la sienne

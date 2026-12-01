@@ -58,6 +58,7 @@ static void sfx_play(int id, int volume, int unused){ (void)id; (void)volume; (v
    sonde vérifie l'animation et l'OAM, pas le contenu de la VRAM). `sprite_PlayerTiles`
    est la planche ROM, factice ici (générée par grit au vrai build). */
 s16 g_vram_base_tbl[@SLOTS@]; const s16* g_vram_base = g_vram_base_tbl;
+s16 g_last_frame[@SLOTS@];
 const unsigned int sprite_PlayerTiles[4096] = {0};
 void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
 @SPAWN@

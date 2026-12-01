@@ -52,6 +52,7 @@ extern u8 g_drop_live;       /* au moins un compteur ci-dessus est non nul : le 
 extern u32 g_obj_state[];
 extern OamEntry g_oam_entries[];
 extern const s16* g_vram_base;   /* base de la fenêtre VRAM OBJ par entrée d'affichage (streaming) */
+extern s16 g_last_frame[];       /* frame présente dans la fenêtre de chaque entrée ; -1 = périmée */
 /* Empile la recopie d'une frame OBJ dans sa fenêtre VRAM (vidée au VBlank par
    obj_frame_commit, cf. gba_engine.h). Fonction partagée : les scripts l'appellent via
    actor_set_appearance (activate_sprite) depuis leur propre unité, et elle est définie
@@ -670,12 +671,11 @@ static inline void actor_set_appearance(Actor* s, int n) {
     o->frame = 0; o->timer = 0; o->anim_state = 0;
     o->frame_w = a->frame_w; o->frame_h = a->frame_h;
     o->pal_bank = a->pal_bank; o->facing_auto = a->facing_auto;
-    /* Streaming : l'apparence d'arrivée a sa PROPRE planche, la fenêtre VRAM garde
-       encore les tuiles de l'ancienne. Recopier sa frame de départ (0), sinon une
-       apparence qui tombe sur le même NUMÉRO de frame (le tick ne ré-uploade qu'au
-       changement de numéro), ou une apparence FIXE (qui ne tick jamais), afficherait
-       les tuiles de l'ancienne. Un tick ultérieur recalera et ré-uploadera au besoin. */
-    obj_frame_upload(g_vram_base[s->oam_entry], a->tiles, 0, a->tiles_per_frame);
+    /* Streaming : l'apparence d'arrivée a sa PROPRE planche, la fenêtre VRAM garde encore
+       les tuiles de l'ancienne. On marque la fenêtre PÉRIMÉE ; le prochain rendu à l'écran
+       recopie la frame courante de la nouvelle planche (garde g_last_frame, _oam_body_lines).
+       Couvre l'apparence au même numéro de frame comme l'apparence FIXE (jamais tickée). */
+    g_last_frame[s->oam_entry] = -1;
 }
 static inline int actor_get_appearance(const Actor* s) { return actor_oam_entry(s)->appearance; }
 /* État courant, en LECTURE — comparable par son nom (self.anim == "Walk"),

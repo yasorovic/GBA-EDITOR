@@ -255,8 +255,7 @@ def anim_tick_lines(idx: int, sym: str, has_frame_sfx: bool = False,
                     has_frame_events: bool = False,
                     actor_sym: str = "",
                     entry: int | None = None,
-                    with_direction: bool = True,
-                    tiles_per_frame: int = 0) -> list[str]:
+                    with_direction: bool = True) -> list[str]:
     """Génère le bloc C de tick d'animation pour un acteur (dans scene_tick).
 
     `has_frame_sfx` dit si le sprite porte des ACTIONS de SoundBox sur ses
@@ -281,9 +280,6 @@ def anim_tick_lines(idx: int, sym: str, has_frame_sfx: bool = False,
         # facing_x/facing_y → indice 1-8 (NW=8,N=1,NE=2,W=7,0=0,E=3,SW=6,S=5,SE=4)
         f"    {{",
         *([f"        {line}" for line in event_lines] if has_frame_events and event_lines else []),
-        # Streaming : la frame au DÉBUT du tick, pour ne recopier la fenêtre VRAM qu'en
-        # cas de changement (resync ou avance) — pas de champ « dernière frame » stocké.
-        f"        int _f0=g_oam_entries[{e}].frame;",
         f"        static const s8 _dlut[3][3]={{{{8,1,2}},{{7,0,3}},{{6,5,4}}}};",
         f"        int _ad=_dlut[g_actors[{idx}].facing_y+1][g_actors[{idx}].facing_x+1];",
         f"        int _st=g_oam_entries[{e}].anim_state;",
@@ -363,12 +359,9 @@ def anim_tick_lines(idx: int, sym: str, has_frame_sfx: bool = False,
         f"        g_oam_entries[{e}].anim_loop = {sym}_state_loop[_st];",
         f"        g_oam_entries[{e}].anim_finished = !{sym}_state_loop[_st] "
         f"&& (g_oam_entries[{e}].frame - _fs) >= _fc - 1;",
-        # Streaming : si la frame a changé ce tick, recopier la nouvelle dans la fenêtre
-        # VRAM de l'entrée (`g_vram_base[e]`). La fenêtre ne garde qu'une frame ; l'attr2
-        # pointe sa base. Source = la planche ROM à l'offset de la frame.
-        f"        if(g_oam_entries[{e}].frame!=_f0)",
-        f"            obj_frame_upload(g_vram_base[{e}], {sym}Tiles, g_oam_entries[{e}].frame, "
-        f"{tiles_per_frame});",
+        # L'upload de la frame en VRAM ne se fait PLUS ici : il a lieu au rendu OAM, quand
+        # l'acteur est à l'écran (garde g_last_frame, cf. _oam_body_lines) — un acteur qui
+        # anime hors champ ne recopie rien.
         f"    }}",
     ]
     return direction_lines(idx, e) + advance if with_direction else advance
@@ -403,6 +396,12 @@ def _oam_body_lines(idx, e, ap: Appearance, affine: bool, screen_space: bool) ->
     échelle, et le tick le dit une fois par seconde."""
     if affine:
         return [f"        if(g_oam_entries[{e}].affine_slot>=0&&_affn<32) {{",
+                # Affine : son test « à l'écran » vit dans le runtime (oam_write_affine), pas
+                # dans le C émis ; l'upload reste donc INCONDITIONNEL (recopie même hors champ),
+                # mais passe par la même garde g_last_frame — exception documentée au streaming.
+                f"            if(g_last_frame[{e}]!=g_oam_entries[{e}].frame){{ obj_frame_upload(g_vram_base[{e}], "
+                f"sprite_{c_sym(ap.sprite.name)}Tiles, g_oam_entries[{e}].frame, {ap.sprite.tiles_per_frame}); "
+                f"g_last_frame[{e}]=g_oam_entries[{e}].frame; }}",
                 *affine_oam_lines(idx, ap.sprite, screen_space=screen_space, entry=e),
                 "        } else {",
                 f"            if(g_oam_entries[{e}].affine_slot>=0) g_affine_dropped++;",
@@ -420,6 +419,12 @@ def _oam_body_lines(idx, e, ap: Appearance, affine: bool, screen_space: bool) ->
         f"        u16 ti=(u16)g_vram_base[{e}];",
         f"        int fh=g_oam_entries[{e}].flip_h; int fv=g_oam_entries[{e}].flip_v;",
         *oam_window_open(sp.frame_w, sp.frame_h),
+        # Streaming : l'acteur est à l'écran et affiché. Si la fenêtre VRAM ne tient pas sa
+        # frame courante (g_last_frame), on l'empile (vidée au VBlank). Un acteur hors champ
+        # n'arrive jamais ici, donc ne recopie rien tant qu'il n'est pas vu.
+        f"            if(g_last_frame[{e}]!=g_oam_entries[{e}].frame){{ obj_frame_upload(g_vram_base[{e}], "
+        f"sprite_{c_sym(sp.name)}Tiles, g_oam_entries[{e}].frame, {sp.tiles_per_frame}); "
+        f"g_last_frame[{e}]=g_oam_entries[{e}].frame; }}",
         f"            shadow_oam[_o].attr0=(sy&0xFF)|(g_oam_entries[{e}].obj_mode<<10)|({sp.oam_shape}<<14);",
         f"            shadow_oam[_o].attr1=(sx&0x1FF)|(fh<<12)|(fv<<13)|({sp.oam_size}<<14);",
         f"            shadow_oam[_o].attr2=(ti&0x3FF)|(g_oam_entries[{e}].priority<<10)|(g_oam_entries[{e}].pal_bank<<12);",
@@ -494,8 +499,7 @@ def anim_variants(p, owner, owner_sym: str) -> list:
         variants.append(dict(
             sym=f"sprite_{c_sym(sprite.name)}", has_frame_sfx=_has_fx,
             has_frame_direct_sfx=_has_dfx, event_lines=_evt_lines,
-            has_frame_events=_has_evt, actor_sym=owner_sym,
-            tiles_per_frame=sprite.tiles_per_frame))
+            has_frame_events=_has_evt, actor_sym=owner_sym))
     return variants
 
 

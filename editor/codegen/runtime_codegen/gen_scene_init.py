@@ -351,11 +351,8 @@ def _background_lines(p, scene, sym: str, bgi: list[dict], scene_actors: list, s
 def _placed_actor_lines(p, scene, scene_actors: list, actor_offset: int, obj_layout, alay,
                         affine_info: dict | None, obj_resident_tiles: int = 0) -> list[str]:
     """Construit les acteurs de la scène dans leurs emplacements réservés."""
-    from codegen.obj_vram_alloc import scene_obj_vram_layout
-    from codegen.runtime_codegen.gen_sprite import resolve_initial_appearance
     L: list[str] = []
     layout = scene_oam_layout(p, scene)
-    vlay = scene_obj_vram_layout(p, scene, obj_resident_tiles)
     names = var_names_from_project(p)
     for j, (actor, _sprite) in enumerate(scene_actors):
         slot = actor_offset + j
@@ -368,15 +365,8 @@ def _placed_actor_lines(p, scene, scene_actors: list, actor_offset: int, obj_lay
             active=actor.visible, appearance_base=alay.actor_base.get(j),
             affine=(affine_info or {}).get(slot), indent="    ",
         )
-        # Upload de la frame de DÉPART (0) dans la fenêtre de l'acteur : le tick la
-        # remplacera au premier changement de frame. Un sprite fixe (sans état) n'en
-        # a pas d'autre, c'est sa seule image.
-        if entry >= 0:
-            _c, sprite = resolve_initial_appearance(p, actor)
-            if sprite and sprite.asset:
-                ss = f"sprite_{c_sym(sprite.name)}"
-                L.append(f"    obj_frame_upload({vlay.window_base[entry]}, {ss}Tiles, 0, "
-                         f"{sprite.tiles_per_frame});")
+        # Plus d'upload ici : la fenêtre est marquée périmée (g_last_frame=-1, cf.
+        # _vram_base_table_lines) et le premier rendu à l'écran recopie la frame courante.
     # SoundFxComponent en trigger="on_spawn" — TOUS les actors de la scène,
     # scriptés ou non : c'est une donnée du component, pas du script. Émis ici plutôt que dans le on_start généré (ancien
     # comportement) pour qu'un actor sans ScriptComponent en bénéficie aussi.
@@ -394,8 +384,12 @@ def _vram_base_table_lines(p, scene, sym: str, obj_resident_tiles: int) -> list[
     vlay = scene_obj_vram_layout(p, scene, obj_resident_tiles)
     if not vlay.window_base:
         return ["    g_vram_base = 0;"]
+    n = len(vlay.window_base)
     bases = ",".join(str(b) for b in vlay.window_base)
-    return [f"    {{ static const s16 _vb[{len(vlay.window_base)}] = {{{bases}}}; g_vram_base = _vb; }}"]
+    # Fenêtres VRAM toutes marquées périmées (-1) : chaque entrée recopiera sa frame au premier
+    # rendu à l'écran. Nettoie aussi ce qu'une scène précédente a laissé dans g_last_frame.
+    return [f"    {{ static const s16 _vb[{n}] = {{{bases}}}; g_vram_base = _vb; }}",
+            f"    for(int _i=0;_i<{n};_i++) g_last_frame[_i]=-1;"]
 
 
 def _shared_pool_lines(pi: list[dict], type_table_size: int) -> list[str]:

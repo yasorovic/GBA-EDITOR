@@ -63,10 +63,10 @@ PoolCursor g_nth;
 const u8 *g_spool_part = 0;
 const AppearanceInit* g_appearance_init;
 OamEntry g_oam_entries[2];   /* l'affichage des acteurs : Actor.oam_entry en est l'indice */
-/* Fenêtre VRAM OBJ par entrée (streaming) : actor_set_appearance y recopie la frame
-   de départ de l'apparence d'arrivée. Deux planches à marqueur reconnaissable. */
+/* Fenêtre VRAM OBJ par entrée (streaming) : base de fenêtre + frame présente par entrée. */
 static const s16 vram_base_tbl[2] = { 4, 20 };
 const s16* g_vram_base = vram_base_tbl;
+s16 g_last_frame[2];
 static const unsigned short sheet_A[16] = { 0x1111 };
 static const unsigned short sheet_B[16] = { 0x2222 };
 
@@ -285,23 +285,20 @@ int main(void) {
 
     /* Apparences : activer l'une repose les constantes du sprite d'arrivée et remet
        l'animation à zéro ; un acteur SANS entrée reste muet. */
-    static const AppearanceInit lignes[3] = {
-        {16,16,3,1, 1, sheet_A}, {32,24,7,0, 1, sheet_A}, {8,8,2,1, 1, sheet_B} };
+    static const AppearanceInit lignes[3] = { {16,16,3,1}, {32,24,7,0}, {8,8,2,1} };
     g_appearance_init = &lignes[1];                 /* la base n'est pas 0 : elle compte */
     OamEntry *o = &g_oam_entries[a->oam_entry];
     o->appearance_base = 1;                          /* « ligne 0 », plus un */
     o->anim_state = 4; o->frame = 9; o->timer = 5; o->frame_w = 99;
-    /* La fenêtre de `a` porte d'abord les tuiles de l'ancienne apparence (marqueur A). */
-    fake_obj_vram[g_vram_base[a->oam_entry] * 16] = 0x1111;
+    /* Streaming : la fenêtre portait une frame connue (5) ; activer une apparence la marque
+       PÉRIMÉE (g_last_frame=-1), pour que le prochain rendu à l'écran recopie la nouvelle
+       planche — même si le numéro de frame retombe au même, même pour une apparence fixe. */
+    g_last_frame[a->oam_entry] = 5;
     actor_set_appearance(a, 1);                      /* ligne base+1 = lignes[2] */
     printf("appearance_set %d %d %d %d %d %d %d %d\n", actor_get_appearance(a),
            actor_get_anim(a), actor_get_frame(a), actor_get_frame_w(a),
            actor_get_frame_h(a), actor_get_pal(a), actor_get_facing_auto(a), o->timer);
-    /* Streaming : l'activation EMPILE la recopie ; obj_frame_commit la vide en VRAM
-       (comme au VBlank). La planche de l'apparence d'arrivée (B) arrive dans la fenêtre,
-       alors même que le numéro de frame (0) n'a pas changé. */
-    obj_frame_commit();
-    printf("appearance_vram %d\n", fake_obj_vram[g_vram_base[a->oam_entry] * 16]);
+    printf("appearance_window_stale %d\n", g_last_frame[a->oam_entry]);
 
     /* File VBlank / DMA3 : deux recopies empilées arrivent CHACUNE dans sa fenêtre au
        commit, puis la file se vide (un second commit n'écrit plus rien). */

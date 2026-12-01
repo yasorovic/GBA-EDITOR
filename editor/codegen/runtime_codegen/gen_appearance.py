@@ -26,7 +26,7 @@ from codegen.actor_appearance import initial_appearance
 @dataclass
 class AppearanceLayout:
     """Les lignes de la table d'une scène, et où commence chaque porteur."""
-    rows: list[tuple] = field(default_factory=list)          # (frame_w, frame_h, pal, facing_auto, tiles_per_frame, tiles_sym)
+    rows: list[tuple] = field(default_factory=list)          # (frame_w, frame_h, pal, facing_auto)
     actor_base: dict[int, int] = field(default_factory=dict)   # indice d'acteur posé → 1re ligne
     member_base: dict[tuple, int] = field(default_factory=dict)  # (sym du pool, membre) → 1re ligne
 
@@ -37,8 +37,7 @@ def _rows_of(p, owner, obj_layout) -> list[tuple]:
     for comp, sprite in owner_appearances(p, owner):
         own = list(sprite.own_palette) if getattr(sprite, "own_palette", None) else []
         pal = obj_layout.bank_index(getattr(owner, "pal_bank", OWN_PAL_BANK), own) if obj_layout else 0
-        out.append((sprite.frame_w, sprite.frame_h, pal or 0, 1 if getattr(comp, "facing_auto", True) else 0,
-                    sprite.tiles_per_frame, f"sprite_{c_sym(sprite.name)}Tiles"))
+        out.append((sprite.frame_w, sprite.frame_h, pal or 0, 1 if getattr(comp, "facing_auto", True) else 0))
     return out
 
 
@@ -67,8 +66,7 @@ def appearance_table_lines(scene_sym: str, lay: AppearanceLayout) -> list[str]:
     """Le tableau ROM de la scène, ou rien si aucun porteur n'a plusieurs apparences."""
     if not lay.rows:
         return []
-    body = ",".join(f"{{{w},{h},{pal},{ad},{tpf},(const void*){sym}}}"
-                    for w, h, pal, ad, tpf, sym in lay.rows)
+    body = ",".join(f"{{{w},{h},{pal},{ad}}}" for w, h, pal, ad in lay.rows)
     return [f"static const AppearanceInit {c_sym(scene_sym)}_appearance_init[{len(lay.rows)}] = {{{body}}};"]
 
 

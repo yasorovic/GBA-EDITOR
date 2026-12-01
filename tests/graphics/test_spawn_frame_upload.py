@@ -1,17 +1,19 @@
-"""Streaming OBJ : le spawn d'une instance recopie la frame 0 de SA planche dans sa fenêtre.
+"""Streaming OBJ : le spawn d'une instance marque sa fenêtre VRAM périmée.
 
-La fenêtre VRAM ne garde qu'une frame et le tick ne ré-uploade qu'au CHANGEMENT de numéro
-de frame. Deux correctness de la famille « la fenêtre garde les tuiles du précédent occupant »,
-vérifiées sur le C réellement émis par `section_spawn` (le spawn du pool partagé) :
+La fenêtre ne garde qu'une frame et peut contenir les tuiles d'un occupant précédent. Depuis
+la tranche « hors écran », l'upload n'a plus lieu au spawn mais au premier rendu À L'ÉCRAN
+(garde `g_last_frame`, cf. le modèle unifié dans `_oam_body_lines`). Le spawn se contente donc
+de marquer la fenêtre périmée (`g_last_frame[_e] = -1`). Deux correctness de la famille « la
+fenêtre garde les tuiles du précédent occupant », sur le C émis par `section_spawn` :
 
-- un sprite FIXE (sans états d'animation) uploade quand même au spawn — il ne tick jamais,
-  seul l'upload du spawn remplit sa fenêtre ;
-- deux modèles différents uploadent chacun LEUR planche, donc un emplacement de pool réutilisé
-  par un autre modèle reçoit ses tuiles, pas celles de l'ancien occupant.
+- un sprite FIXE (sans états) marque bien sa fenêtre périmée — il ne tick jamais, mais le rendu
+  à l'écran la rafraîchira ;
+- deux modèles différents marquent chacun leur fenêtre, donc un emplacement réutilisé par un
+  autre modèle sera rafraîchi (le rendu recopie alors la planche de CE modèle, cf.
+  test_obj_frame_streaming_native).
 """
 from __future__ import annotations
 
-from codegen.c_names import sym as c_sym
 from codegen.runtime_codegen.gen_pool import scene_pi, section_spawn
 from core.models.components import SpriteComponent
 from core.models.scene import Prefab, Scene
@@ -20,8 +22,8 @@ from core.project import Project
 from oam_fixtures import faire_naitre
 
 
-def _upload_lines(lignes: list[str]) -> list[str]:
-    return [l.strip() for l in lignes if "obj_frame_upload(" in l]
+def _stale_lines(lignes: list[str]) -> list[str]:
+    return [l.strip() for l in lignes if "g_last_frame" in l]
 
 
 def _projet_deux_modeles(tmp_path):
@@ -42,25 +44,18 @@ def _projet_deux_modeles(tmp_path):
     return p, scene
 
 
-def test_un_sprite_fixe_uploade_sa_frame_au_spawn(tmp_path):
-    """Un sprite sans états ne tick jamais : s'il n'uploadait pas au spawn, sa fenêtre
-    garderait les tuiles de l'occupant précédent."""
+def test_un_sprite_fixe_marque_sa_fenetre_perimee_au_spawn(tmp_path):
+    """Un sprite sans états ne tick jamais ; sans marquage, sa fenêtre garderait les tuiles de
+    l'occupant précédent. Le spawn pose donc g_last_frame = -1."""
     p, scene = _projet_deux_modeles(tmp_path)
     assert p.get_sprite("SpriteAlpha").states in (None, [])      # bien un sprite fixe
-    uploads = _upload_lines(section_spawn(scene_pi(p, scene), p, None))
-    sym = f"sprite_{c_sym('SpriteAlpha')}Tiles"
-    ligne = next(l for l in uploads if sym in l)
-    assert "g_vram_base[" in ligne and ", 0," in ligne           # la frame 0, dans la fenêtre de l'entrée
+    stale = _stale_lines(section_spawn(scene_pi(p, scene), p, None))
+    assert any("= -1" in l for l in stale)
 
 
-def test_deux_modeles_uploadent_chacun_leur_planche(tmp_path):
-    """Un emplacement de pool réutilisé par un AUTRE modèle reçoit la planche de ce modèle :
-    chaque fonction de spawn émet l'upload de SA propre planche."""
+def test_chaque_modele_marque_sa_fenetre_au_spawn(tmp_path):
+    """Un emplacement de pool réutilisé par un AUTRE modèle sera rafraîchi : chaque fonction de
+    spawn marque sa fenêtre périmée (le rendu recopie ensuite la planche du bon modèle)."""
     p, scene = _projet_deux_modeles(tmp_path)
-    uploads = _upload_lines(section_spawn(scene_pi(p, scene), p, None))
-    sym_a = f"sprite_{c_sym('SpriteAlpha')}Tiles"
-    sym_b = f"sprite_{c_sym('SpriteBeta')}Tiles"
-    assert any(sym_a in l for l in uploads)
-    assert any(sym_b in l for l in uploads)
-    # jamais la planche de l'autre modèle dans le même upload : deux planches distinctes
-    assert not any(sym_a in l and sym_b in l for l in uploads)
+    stale = _stale_lines(section_spawn(scene_pi(p, scene), p, None))
+    assert len([l for l in stale if "= -1" in l]) >= 2           # une par modèle spawné

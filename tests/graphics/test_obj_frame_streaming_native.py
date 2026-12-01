@@ -1,14 +1,15 @@
-"""Streaming des frames OBJ : le tick émis recopie la frame courante dans la fenêtre VRAM.
+"""Streaming des frames OBJ : l'upload se fait au rendu OAM, à l'écran, gardé par g_last_frame.
 
-Le vrai bloc de `anim_tick_lines` est exécuté en C, avec un `obj_frame_upload` qui ENREGISTRE
-ses appels (base de fenêtre, frame, tuiles par frame) au lieu d'écrire en VRAM. On prouve deux
-choses du modèle : un DMA part quand, et seulement quand, la frame change, et il vise la base de
-la fenêtre de l'entrée (`g_vram_base[e]`) avec la frame courante. Le `obj_frame_upload` lui-même
-n'est qu'une copie (relue dans `gba_engine.h`).
+Le vrai C émis par `oam_write_lines` est exécuté, avec un `obj_frame_upload` qui ENREGISTRE ses
+appels au lieu d'écrire en VRAM. On prouve le modèle unifié de la tranche « hors écran » :
+- un upload ne part QUE si l'acteur est à l'écran ET si la fenêtre ne tient pas déjà sa frame
+  (`g_last_frame[e] != frame`) ;
+- un acteur qui change de frame HORS écran ne recopie rien ;
+- quand il revient à l'écran avec une frame absente de sa fenêtre, l'upload part alors ;
+- une frame déjà présente ne se recopie pas (pas de DMA inutile tant qu'elle ne change pas).
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -16,39 +17,48 @@ import pytest
 
 from native_toolchain import compilateur_hote, environnement
 
-DEMO = Path(__file__).resolve().parents[2] / "Project Demo" / "Platformer"
-MOVING = 1          # l'état Moving du Player : 6 frames, boucle, vitesse 8
-
-SONDE = """
+SONDE = r"""
 #include <stdio.h>
-typedef signed char s8; typedef unsigned char u8; typedef short s16;
-typedef struct { int vx, vy; s8 dir_x, dir_y, facing_x, facing_y; } A;
-typedef struct { u8 facing_auto, anim_state, anim_loop, anim_finished, anim_length;
-                 s16 anim_speed; s8 face_x; int frame, timer; } O;
-A g_actors[1]; O g_oam_entries[1];
-/* La fenêtre VRAM de l'entrée 0 commence à la tuile 40. */
+typedef signed char s8; typedef unsigned char u8; typedef short s16; typedef unsigned short u16;
+typedef struct { int x, y; u8 active; } A;
+typedef struct { int frame; u8 visible, flip_h, flip_v, obj_mode, priority, pal_bank, appearance; } O;
+typedef struct { u16 attr0, attr1, attr2; } OAM;
+A g_actors[1]; O g_oam_entries[1]; OAM shadow_oam[128];
+int cam_x = 0, cam_y = 0;
+int g_oam_dropped = 0;
+/* La fenêtre VRAM de l'entrée 0 commence à la tuile 40 ; elle part périmée (-1). */
 s16 g_vram_base_tbl[1] = {40}; const s16* g_vram_base = g_vram_base_tbl;
-/* obj_frame_upload enregistré : chaque appel laisse (tuile, frame, tpf) dans un journal. */
-int up_tile[256], up_frame[256], up_tpf[256], up_n = 0;
-static void obj_frame_upload(int tile, const void* sheet, int frame, int tpf){
-    (void)sheet; up_tile[up_n]=tile; up_frame[up_n]=frame; up_tpf[up_n]=tpf; up_n++;
+s16 g_last_frame[1] = {-1};
+/* obj_frame_upload enregistré : chaque appel laisse (tuile, frame) dans un journal. */
+int up_tile[256], up_frame[256], up_n = 0;
+void obj_frame_upload(int tile, const void* sheet, int frame, int tpf){
+    (void)sheet; (void)tpf; up_tile[up_n]=tile; up_frame[up_n]=frame; up_n++;
 }
-const unsigned int sprite_PlayerTiles[1] = {0};
-%(tables)s
+const unsigned int sprite_ProbeTiles[1] = {0};
+
+/* Un pas du scénario : x (position Q8 ; hors écran si grand), frame courante. */
+static const int steps[][2] = {
+    {  10<<8, 0 },   /* à l'écran, frame 0, fenêtre périmée -> upload 0 */
+    {  10<<8, 0 },   /* à l'écran, même frame -> pas d'upload */
+    {  10<<8, 1 },   /* à l'écran, frame change -> upload 1 */
+    { 300<<8, 2 },   /* HORS écran, frame change -> pas d'upload */
+    {  10<<8, 2 },   /* revient à l'écran, frame 2 absente -> upload 2 */
+    { 300<<8, 2 },   /* hors écran -> pas d'upload */
+    {  10<<8, 2 },   /* revient, frame 2 déjà en fenêtre -> pas d'upload */
+};
+
 int main(void){
-    O z = {0}; g_oam_entries[0] = z;
-    g_oam_entries[0].facing_auto = 1; g_oam_entries[0].anim_state = %(moving)d;
-    g_oam_entries[0].frame = 0; g_oam_entries[0].anim_speed = -1;  /* vitesse de l'état */
-    g_actors[0].facing_x = 1;                                      /* regarde à droite, avance */
-    for(int t = 0; t < 40; t++){
+    g_actors[0].active = 1; g_oam_entries[0].visible = 1;
+    for (int t = 0; t < (int)(sizeof(steps)/sizeof(steps[0])); t++){
+        g_actors[0].x = steps[t][0]; g_actors[0].y = 20<<8;
+        g_oam_entries[0].frame = steps[t][1];
         int avant = up_n;
+        int _oamn = 0; int _affn = 0; (void)_affn;
         {
-%(tick)s
+@WRITE@
         }
-        /* une ligne par tick : frame après le tick, et le dernier DMA s'il y en a eu un */
-        if(up_n > avant) printf("%%d %%d 1 %%d %%d\\n", t, g_oam_entries[0].frame,
-                                 up_tile[up_n-1], up_frame[up_n-1]);
-        else             printf("%%d %%d 0 -1 -1\\n", t, g_oam_entries[0].frame);
+        if (up_n > avant) printf("%d 1 %d %d\n", t, up_tile[up_n-1], up_frame[up_n-1]);
+        else              printf("%d 0 -1 -1\n", t);
     }
     return 0;
 }
@@ -56,57 +66,40 @@ int main(void){
 
 
 @pytest.fixture(scope="module")
-def ticks(tmp_path_factory):
-    compilateur = compilateur_hote()
-    if compilateur is None:
+def steps(tmp_path_factory):
+    cc = compilateur_hote()
+    if cc is None:
         pytest.skip("aucun compilateur C hôte ; le streaming est vérifié en CI")
-    if not DEMO.is_dir():
-        pytest.skip("projet de démo absent")
-    from core.project import Project
-    from codegen.runtime_codegen.gen_sprite import anim_tables_for, anim_tick_lines
+    from codegen.runtime_codegen.gen_sprite import Appearance, oam_write_lines
+    from core.models.sprite import SpriteAsset
+    sprite = SpriteAsset(name="Probe", asset="probe.png", frame_w=16, frame_h=16)
+    write = "\n".join(oam_write_lines(0, 0, [Appearance(sprite)]))
     dossier = tmp_path_factory.mktemp("obj_stream")
-    copie = dossier / "Platformer"
-    shutil.copytree(DEMO, copie, ignore=shutil.ignore_patterns("build"))
-    p = Project.open(copie)
-    sprite = p.get_sprite("Player")
-    source = SONDE % {
-        "tables": "\n".join(anim_tables_for(p, sprite)),
-        "tick": "\n".join(anim_tick_lines(0, "sprite_Player", tiles_per_frame=sprite.tiles_per_frame)),
-        "moving": MOVING,
-    }
-    (dossier / "probe.c").write_text(source, encoding="utf-8")
+    (dossier / "probe.c").write_text(SONDE.replace("@WRITE@", write), encoding="utf-8")
     binaire = dossier / "probe"
-    r = subprocess.run([compilateur, "-std=gnu11", "-O0", "-w", "-o", str(binaire), str(dossier / "probe.c")],
-                       capture_output=True, text=True, env=environnement(compilateur))
+    r = subprocess.run([cc, "-std=gnu11", "-O0", "-w", "-o", str(binaire), str(dossier / "probe.c")],
+                       capture_output=True, text=True, env=environnement(cc))
     assert r.returncode == 0, r.stderr
-    run = subprocess.run([str(binaire)], capture_output=True, text=True, env=environnement(compilateur))
+    run = subprocess.run([str(binaire)], capture_output=True, text=True, env=environnement(cc))
     assert run.returncode == 0, run.stderr
     out = []
     for ligne in run.stdout.strip().splitlines():
-        t, frame, dma, tile, upframe = (int(v) for v in ligne.split())
-        out.append({"t": t, "frame": frame, "dma": dma, "tile": tile, "upframe": upframe})
-    return out, sprite.tiles_per_frame
+        t, dma, tile, frame = (int(v) for v in ligne.split())
+        out.append({"t": t, "dma": dma, "tile": tile, "frame": frame})
+    return out
 
 
-def test_un_dma_part_exactement_quand_la_frame_change(ticks):
-    rows, _ = ticks
-    for r in rows:
-        changed = r["t"] > 0 and r["frame"] != rows[r["t"] - 1]["frame"]
-        # le 1er tick recale la frame sur le début de l'état (resync) : un DMA est permis aussi là
-        if r["t"] == 0:
-            continue
-        assert r["dma"] == (1 if changed else 0), r
+def test_un_upload_part_seulement_a_l_ecran_et_quand_la_fenetre_ne_tient_pas_la_frame(steps):
+    attendu = [1, 0, 1, 0, 1, 0, 0]          # cf. commentaires du scénario
+    assert [r["dma"] for r in steps] == attendu
 
 
-def test_le_dma_vise_la_fenetre_de_l_entree_avec_la_frame_courante(ticks):
-    rows, _ = ticks
-    for r in rows:
+def test_un_acteur_hors_ecran_ne_recopie_rien(steps):
+    assert steps[3]["dma"] == 0 and steps[5]["dma"] == 0
+
+
+def test_le_dma_vise_la_fenetre_de_l_entree_avec_la_frame_courante(steps):
+    for r in steps:
         if r["dma"]:
-            assert r["tile"] == 40            # g_vram_base[0], la base de la fenêtre
-            assert r["upframe"] == r["frame"]  # la frame qui vient d'être posée
-
-
-def test_l_animation_avance_donc_des_dma_partent(ticks):
-    rows, _ = ticks
-    assert sum(r["dma"] for r in rows) >= 3          # l'état Moving boucle sur plusieurs frames
-    assert len({r["frame"] for r in rows}) > 1
+            assert r["tile"] == 40              # g_vram_base[0]
+            assert r["frame"] == {0: 0, 2: 1, 4: 2}[r["t"]]
