@@ -46,5 +46,8 @@ COMMON="--name backstage --version $PKGVER --input-type dir \
   --chdir $ROOT"
 
 # Les paquets ne tirent pas devkitPro : backstage-setup-devkitpro s'en charge.
-eval fpm $COMMON --output-type deb --architecture amd64 --depends "'libc6 (>= 2.35)'" \
+# libva-drm2 : QtMultimedia (aperçu audio) charge un backend qui lie VA-API, hors
+# du scan de Nuitka ; apt la tire à l'installation. Elle amène libva2.
+eval fpm $COMMON --output-type deb --architecture amd64 \
+    --depends "'libc6 (>= 2.35)'" --depends "'libva-drm2'" \
     --package "$OUT/Backstage-${VERSION}-amd64.deb" opt usr

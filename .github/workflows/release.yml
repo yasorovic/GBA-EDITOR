@@ -700,6 +700,23 @@ jobs:
             esac
             [ -e "AppDir/usr/bin/$base" ] || cp -L "$lib" "AppDir/usr/bin/$base"
           done
+          # QtMultimedia (aperçu audio) charge un backend qui lie VA-API : comme le
+          # plugin xcb, libva-drm.so.2 est hors du scan de Nuitka. On embarque sa
+          # fermeture pour que l'écran Sounds s'ouvre sans VA-API système.
+          libva="$(ldconfig -p | awk '/libva-drm\.so\.2/ {print $NF; exit}')"
+          if [ -z "$libva" ]; then
+            echo "::error::libva-drm.so.2 introuvable sur le runner (paquet libva-drm2)."
+            exit 1
+          fi
+          # La fermeture (libva.so.2, libdrm.so.2…), puis la racine que ldd ne liste pas.
+          ldd "$libva" | awk '/=> \// {print $3}' | while read -r lib; do
+            base="$(basename "$lib")"
+            case "$base" in
+              ld-linux*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|libutil.so*|libnsl.so*|libanl.so*) continue ;;
+            esac
+            [ -e "AppDir/usr/bin/$base" ] || cp -L "$lib" "AppDir/usr/bin/$base"
+          done
+          [ -e "AppDir/usr/bin/$(basename "$libva")" ] || cp -L "$libva" "AppDir/usr/bin/$(basename "$libva")"
           # Nuitka ou une copie antérieure peut en avoir posé : on retire, puis on
           # vérifie qu'il n'en reste aucune.
           rm -f AppDir/usr/bin/ld-linux*.so* AppDir/usr/bin/libc.so* AppDir/usr/bin/libm.so* \
@@ -736,17 +753,16 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
+      # Pas de libva ici : l'AppImage embarque libva (étape « Assembler l'AppDir »),
+      # donc le smoke de l'AppImage doit vérifier ce bundle sur un hôte sans VA-API.
       - name: Bibliothèques système (xcb, EGL) et xvfb
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
-          # libva2/libva-drm2 : QtMultimedia (aperçu audio) lie VA-API, absente
-          # des images ubuntu récentes ; le smoke test ouvre l'écran Sounds.
           sudo apt-get install -y \
             xvfb libegl1 libopengl0 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-xkb1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 \
-            libxcb-xinerama0 libnss3 libxdamage1 libfontconfig1 libpulse0 \
-            libva2 libva-drm2
+            libxcb-xinerama0 libnss3 libxdamage1 libfontconfig1 libpulse0
 
       - uses: actions/download-artifact@v8
         with:
