@@ -48,12 +48,15 @@ def test_entree_api_affiche_retour_et_arguments_sans_tronquer(qapp):
     other.toggle_details()
     assert other._expanded and not entry._expanded
     entry.setParent(None)
-    entry.setFixedWidth(220)
+    # Largeurs dérivées de la police réelle : la troncature ne dépend pas du
+    # jeu de polices de la plateforme (Windows local vs Linux CI).
+    full = entry.name_label.fontMetrics().horizontalAdvance("navigation:approach")
+    entry.setFixedWidth(full // 2)
     entry.show()
     qapp.processEvents()
     assert "\n" not in entry.name_label.text()
     assert entry.name_label.text() != entry.name_label.api_name
-    entry.setFixedWidth(400)
+    entry.setFixedWidth(full + 240)
     qapp.processEvents()
     assert entry.name_label.text() == "navigation:approach"
 
