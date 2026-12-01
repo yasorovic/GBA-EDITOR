@@ -1010,6 +1010,20 @@ class SceneEditor(QWidget):
         self._show_all_boxes = checked
         self._update_actor_box_overlay()
 
+    def _sync_grid_overlay(self, tool_id: str):
+        """Source unique de l'affichage de la grille d'aide : visible seulement
+        en train de peindre une surface `grid:` dont la grille existe. Charge la
+        grille visée puis dérive la visibilité, jamais de setVisible dispersé."""
+        surface = getattr(self, '_paint_surface', '') or ''
+        overlay = self._gba_scene.grid_overlay
+        grid = None
+        if (tool_id.startswith('paint_') and surface.startswith('grid:')
+                and self._project and self._project.active_scene):
+            grid = self._project.active_scene.grid(surface.split(':', 1)[1])
+        if grid is not None:
+            overlay.load(grid)
+        overlay.setVisible(grid is not None)
+
     def _set_collision_view_checked(self, checked: bool):
         """Aligne le toggle « Collisions » du bandeau haut et l'overlay. Le
         bouton porte son état coché par QSS :checked, donc sûr sous blockSignals."""
@@ -1074,8 +1088,9 @@ class SceneEditor(QWidget):
         from ui.scene_manager.canvas_tools import (
             AddActorTool, AddAreaTool, AddPathTool, CollisionSlopeTool, EraseTool, SelectTool)
 
-        if not tool_id.startswith("paint_"):
-            self._gba_scene.grid_overlay.setVisible(False)
+        # La grille d'aide a une source unique : _sync_grid_overlay dérive sa
+        # visibilité de l'outil et de la surface actifs. Aucun setVisible ailleurs.
+        self._sync_grid_overlay(tool_id)
         # L'affichage de la collision a une source de vérité unique : le toggle
         # « Collisions » du bandeau haut (_collision_view). Peindre la collision
         # l'allume ; quitter la peinture rétablit son état d'avant. L'overlay
@@ -1107,8 +1122,6 @@ class SceneEditor(QWidget):
                 mode = 'rect' if t == 'paint_rect' else 'fill' if t == 'paint_fill' else 'brush'
                 if surface_id.startswith('grid:'):
                     grid = self._project.active_scene.grid(surface_id.split(':', 1)[1])
-                    self._gba_scene.grid_overlay.load(grid)
-                    self._gba_scene.grid_overlay.setVisible(True)
                     surface = GridPaintSurface(grid.name, grid.step, grid.cells,
                                                changed=self._gba_scene.grid_overlay.update)
                     persist = get_dispatcher().save_scene
@@ -1219,15 +1232,9 @@ class SceneEditor(QWidget):
         """Mémorise la surface choisie. Les gestes communs la liront ensuite."""
         self._paint_surface = surface
         if surface.startswith('background:'):
-            self._gba_scene.grid_overlay.setVisible(False)
             self._inpainting_ctrl.set_inpaint_layer(int(surface.split(':', 1)[1]))
-        elif surface.startswith('grid:'):
-            grid = self._project.active_scene.grid(surface.split(':', 1)[1]) if self._project else None
-            self._gba_scene.grid_overlay.load(grid)
-            self._gba_scene.grid_overlay.setVisible(grid is not None)
-        else:
-            self._gba_scene.grid_overlay.setVisible(False)
         tool = self._canvas_container.current_tool
+        self._sync_grid_overlay(tool)
         if tool.startswith('paint_'):
             self._on_tool_changed(tool)
 
