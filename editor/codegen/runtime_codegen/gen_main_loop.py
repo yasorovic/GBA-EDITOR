@@ -131,6 +131,10 @@ def main_lines(p, sprite_offsets: dict, start_idx: int, start_scene: str, n_scen
     # (scene_init, scripts, police) arrivent en PAL RAM avant que l'image suivante
     # ne se dessine. Une simple copie, déjà calculée.
     L.append("        palette_commit();")
+    # Même geste pour les frames OBJ : les recopies empilées par le tick (streaming)
+    # arrivent en VRAM au VBlank, par DMA3, quand la console ne dessine pas — pas de
+    # déchirement d'un sprite dont l'animation avance. Cf. obj_frame_upload/commit.
+    L.append("        obj_frame_commit();")
     # la fenêtre mesurée est EXACTEMENT le travail d'une frame —
     # de la reprise après ce VBlankIntrWait() à l'entrée du suivant. Hors build
     # debug, `debug_budget_start` est un stub vide éliminé à l'inlining (-O2) :

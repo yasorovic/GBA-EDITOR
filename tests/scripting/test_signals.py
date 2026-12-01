@@ -206,7 +206,7 @@ def test_scene_routes_signals_to_active_area_and_camera(tmp_path):
     camera_prefix = camera_sym(scene.name, "View") + "_camera"
     events = {area_sym: {"on_signal_lever_pulled"}, camera_prefix: {"on_signal_lever_pulled"}}
     tick = "\n".join(gen_scene_tick(
-        project, scene, 0, [], [], set(), [], {}, {},
+        project, scene, 0, [], [], set(), [], {},
         actor_defined_events=events, signal_names=["lever_pulled"],
     ))
     camera_index = next(i for i, s, c in scene_cameras_indexed(project) if s is scene and c.name == "View")

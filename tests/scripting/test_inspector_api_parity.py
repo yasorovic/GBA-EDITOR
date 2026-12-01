@@ -386,6 +386,13 @@ def test_activer_une_apparence_recopie_sa_planche_dans_la_fenetre_vram(sortie_so
     assert sortie_sonde["appearance_vram"] == [0x2222]
 
 
+def test_la_file_vblank_vide_chaque_recopie_dans_sa_fenetre_puis_se_remet_a_zero(sortie_sonde):
+    """Streaming : obj_frame_upload empile, obj_frame_commit (appelé au VBlank) vide la
+    file par DMA3 — chaque entrée dans SA fenêtre — puis la remet à zéro (0x1111 et
+    0x2222 arrivent à leurs fenêtres ; un second commit ne réécrit rien)."""
+    assert sortie_sonde["file_vblank"] == [0x1111, 0x2222, 0]
+
+
 def test_un_acteur_sans_entree_ignore_le_changement_d_apparence(sortie_sonde):
     assert sortie_sonde["appearance_sans_entree"] == [0]
 

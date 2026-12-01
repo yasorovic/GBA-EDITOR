@@ -41,7 +41,7 @@ void window_show(int id, int on);
 /* Streaming des frames OBJ : base de fenêtre par entrée + stub du DMA. */
 const unsigned int sprite_BellTiles[1] = {0};
 s16 g_vram_base_tbl[8]; const s16* g_vram_base = g_vram_base_tbl;
-static void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
+void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
 
 @SPAWN@
 

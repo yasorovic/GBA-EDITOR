@@ -39,14 +39,37 @@ static void copy16(vu16*d, const void*s, u32 b) {
     for (u32 i = 0; i < b/2; i++) d[i] = p[i];
 }
 
-/* Streaming des frames OBJ : recopie la frame `frame` d'une planche de sprite
-   (`sheet`, le tableau `sprite_*Tiles` en ROM, 4bpp = `tpf` tuiles par frame) dans
-   la FENÊTRE VRAM qui commence à la tuile `tile`. La fenêtre ne garde qu'une frame :
-   `scene_init` pose la frame de départ, le tick ré-appelle quand la frame change.
-   Copie CPU (comme `copy16`) ; faite dans le tick, elle peut déchirer le sprite sur
-   l'image où l'animation avance (tranche suivante : file VBlank / DMA3). */
-static void __attribute__((unused)) obj_frame_upload(int tile, const void *sheet, int frame, int tpf) {
-    copy16(OBJ_VRAM + tile * 16, (const u16 *)sheet + frame * tpf * 16, (u32)tpf * 32);
+/* Streaming des frames OBJ : file VBlank / DMA3.
+   `obj_frame_upload` n'écrit plus tout de suite : il EMPILE la recopie de la frame
+   `frame` d'une planche (`sheet`, `sprite_*Tiles` en ROM, 4bpp = `tpf` tuiles par
+   frame) vers la FENÊTRE VRAM qui commence à la tuile `tile`. `obj_frame_commit`,
+   appelé une fois par frame juste après VBlankIntrWait() (gen_main_loop), vide la file
+   par DMA3, quand la console ne dessine pas : une frame qui avance ne déchire plus le
+   sprite, comme les palettes (palette_commit). La fonction d'empilage est le SEUL
+   symbole partagé — les scripts l'appellent via actor_set_appearance (activate_sprite),
+   dans leur propre unité de compilation ; elle est donc non statique, définie ici (unité
+   du main) et déclarée extern dans runtime_api_inline.h. La file et le commit restent
+   locaux au main. Même latence d'une frame que les palettes (coût accepté). */
+#define OBJ_FRAME_QUEUE_MAX 256
+typedef struct { const void *sheet; s16 tile; s16 frame; u8 tpf; } ObjFrameUpload;
+static ObjFrameUpload g_obj_frame_queue[OBJ_FRAME_QUEUE_MAX];
+static int g_obj_frame_queue_n;
+
+void obj_frame_upload(int tile, const void *sheet, int frame, int tpf) {
+    /* File pleine (jamais atteint en pratique : au plus une entrée par fenêtre
+       affichée) : on laisse tomber plutôt que de déchirer par une copie immédiate. */
+    if (g_obj_frame_queue_n >= OBJ_FRAME_QUEUE_MAX) return;
+    ObjFrameUpload *e = &g_obj_frame_queue[g_obj_frame_queue_n++];
+    e->sheet = sheet; e->tile = (s16)tile; e->frame = (s16)frame; e->tpf = (u8)tpf;
+}
+
+static void __attribute__((unused)) obj_frame_commit(void) {
+    for (int i = 0; i < g_obj_frame_queue_n; i++) {
+        const ObjFrameUpload *e = &g_obj_frame_queue[i];
+        dmaCopy((const u16 *)e->sheet + e->frame * e->tpf * 16,
+                (void *)(OBJ_VRAM + e->tile * 16), (u32)e->tpf * 32);
+    }
+    g_obj_frame_queue_n = 0;
 }
 
 static void bg_tile_clear(vu16 *tiles, int tile, int bpp8) {

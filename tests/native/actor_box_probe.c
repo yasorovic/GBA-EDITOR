@@ -297,9 +297,22 @@ int main(void) {
     printf("appearance_set %d %d %d %d %d %d %d %d\n", actor_get_appearance(a),
            actor_get_anim(a), actor_get_frame(a), actor_get_frame_w(a),
            actor_get_frame_h(a), actor_get_pal(a), actor_get_facing_auto(a), o->timer);
-    /* Streaming : l'activation a recopié la planche de l'apparence d'arrivée (B) dans
-       la fenêtre, alors même que le numéro de frame (0) n'a pas changé. */
+    /* Streaming : l'activation EMPILE la recopie ; obj_frame_commit la vide en VRAM
+       (comme au VBlank). La planche de l'apparence d'arrivée (B) arrive dans la fenêtre,
+       alors même que le numéro de frame (0) n'a pas changé. */
+    obj_frame_commit();
     printf("appearance_vram %d\n", fake_obj_vram[g_vram_base[a->oam_entry] * 16]);
+
+    /* File VBlank / DMA3 : deux recopies empilées arrivent CHACUNE dans sa fenêtre au
+       commit, puis la file se vide (un second commit n'écrit plus rien). */
+    fake_obj_vram[100 * 16] = 0; fake_obj_vram[200 * 16] = 0;
+    obj_frame_upload(100, sheet_A, 0, 1);
+    obj_frame_upload(200, sheet_B, 0, 1);
+    obj_frame_commit();
+    int _w100 = fake_obj_vram[100 * 16], _w200 = fake_obj_vram[200 * 16];
+    fake_obj_vram[100 * 16] = 0;            /* la file est vide : un commit ne réécrit rien */
+    obj_frame_commit();
+    printf("file_vblank %d %d %d\n", _w100, _w200, fake_obj_vram[100 * 16]);
     b->oam_entry = -1;
     actor_set_appearance(b, 1);
     printf("appearance_sans_entree %d\n", actor_get_appearance(b));

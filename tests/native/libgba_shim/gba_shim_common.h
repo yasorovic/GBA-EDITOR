@@ -68,6 +68,14 @@ extern OBJATTR gba_shim_oam[128];
 
 void CpuFastSet(const void *source, void *dest, u32 mode);
 
+/* DMA3 de libgba (gba_dma.h) : hors GBA, une copie ordinaire de `size` octets. Le
+   moteur s'en sert pour le streaming des frames OBJ (obj_frame_commit) ; inerte, comme
+   CpuFastSet — on déplace des mots, sans accélération matérielle. */
+static inline void dmaCopy(const void *source, void *dest, u32 size) {
+    const u16 *s = (const u16 *)source; u16 *d = (u16 *)dest;
+    for (u32 i = 0; i < size / 2; i++) d[i] = s[i];
+}
+
 /* Bits du registre de touches, aux valeurs de libgba. Le moteur les lit depuis
    que la navigation de liste existe (`ui_lists_tick`) : sans eux la sonde ne
    compile plus, et l'équivalence Python/C n'est plus vérifiée du tout. */

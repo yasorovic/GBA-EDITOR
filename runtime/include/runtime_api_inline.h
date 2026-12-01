@@ -52,10 +52,11 @@ extern u8 g_drop_live;       /* au moins un compteur ci-dessus est non nul : le 
 extern u32 g_obj_state[];
 extern OamEntry g_oam_entries[];
 extern const s16* g_vram_base;   /* base de la fenêtre VRAM OBJ par entrée d'affichage (streaming) */
-/* Déclaration locale : la copie d'une frame OBJ en VRAM. Définie `static` dans
-   gba_engine.h (build réel, inclus avant ce header dans main.c) ou par une sonde de
-   test ; actor_set_appearance l'appelle pour recopier la frame d'une apparence activée. */
-static void obj_frame_upload(int tile, const void *sheet, int frame, int tpf);
+/* Empile la recopie d'une frame OBJ dans sa fenêtre VRAM (vidée au VBlank par
+   obj_frame_commit, cf. gba_engine.h). Fonction partagée : les scripts l'appellent via
+   actor_set_appearance (activate_sprite) depuis leur propre unité, et elle est définie
+   une fois dans l'unité du main. Une sonde hôte peut la redéfinir (non statique). */
+extern void obj_frame_upload(int tile, const void *sheet, int frame, int tpf);
 /* L'entrée OAM qu'un acteur affiche, par le lien `Actor.oam_entry` (cf.
    actor_types_static.h). Seuls les accesseurs de script passent par ici : le C
    émis au build connaît l'indice et adresse `g_oam_entries[k]` directement.

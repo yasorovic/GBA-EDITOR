@@ -68,7 +68,7 @@ def test_le_tick_recompose_les_enfants_aux_trois_instants_necessaires(tmp_path):
     parent_sym = scene_actor_sym(scene.name, parent.name)
     child_sym = scene_actor_sym(scene.name, child.name)
     code = "\n".join(gen_scene_tick(
-        project, scene, 0, [], actors, {0, 1}, [], {}, {},
+        project, scene, 0, [], actors, {0, 1}, [], {},
         actor_defined_events={parent_sym: {"on_update", "on_late_update"}, child_sym: {"on_update"}},
     ))
 
@@ -370,7 +370,7 @@ def test_le_tick_emet_on_crushed_pour_un_obstacle_static(tmp_path):
     symbol = scene_actor_sym(scene.name, rider.name)
 
     code = "\n".join(gen_scene_tick(
-        project, scene, 0, [], actors, {1}, [], {}, {},
+        project, scene, 0, [], actors, {1}, [], {},
         actor_defined_events={symbol: {"on_crushed"}},
     ))
 
@@ -395,7 +395,7 @@ def test_le_tick_emet_on_crushed_pour_la_carte_sans_static(tmp_path):
     symbol = scene_actor_sym(scene.name, rider.name)
 
     code = "\n".join(gen_scene_tick(
-        project, scene, 0, [], actors, {1}, [], {}, {},
+        project, scene, 0, [], actors, {1}, [], {},
         actor_defined_events={symbol: {"on_crushed"}},
     ))
 
