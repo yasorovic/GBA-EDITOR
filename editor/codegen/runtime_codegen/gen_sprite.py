@@ -399,9 +399,9 @@ def _oam_body_lines(idx, e, ap: Appearance, affine: bool, screen_space: bool) ->
                 # Affine : son test « à l'écran » vit dans le runtime (oam_write_affine), pas
                 # dans le C émis ; l'upload reste donc INCONDITIONNEL (recopie même hors champ),
                 # mais passe par la même garde g_last_frame — exception documentée au streaming.
-                f"            if(g_last_frame[{e}]!=g_oam_entries[{e}].frame){{ obj_frame_upload(g_vram_base[{e}], "
-                f"sprite_{c_sym(ap.sprite.name)}Tiles, g_oam_entries[{e}].frame, {ap.sprite.tiles_per_frame}); "
-                f"g_last_frame[{e}]=g_oam_entries[{e}].frame; }}",
+                f"            if(g_last_frame[{e}]!=g_oam_entries[{e}].frame && obj_frame_upload(g_vram_base[{e}], "
+                f"sprite_{c_sym(ap.sprite.name)}Tiles, g_oam_entries[{e}].frame, {ap.sprite.tiles_per_frame})) "
+                f"g_last_frame[{e}]=g_oam_entries[{e}].frame;",
                 *affine_oam_lines(idx, ap.sprite, screen_space=screen_space, entry=e),
                 "        } else {",
                 f"            if(g_oam_entries[{e}].affine_slot>=0) g_affine_dropped++;",
@@ -421,10 +421,12 @@ def _oam_body_lines(idx, e, ap: Appearance, affine: bool, screen_space: bool) ->
         *oam_window_open(sp.frame_w, sp.frame_h),
         # Streaming : l'acteur est à l'écran et affiché. Si la fenêtre VRAM ne tient pas sa
         # frame courante (g_last_frame), on l'empile (vidée au VBlank). Un acteur hors champ
-        # n'arrive jamais ici, donc ne recopie rien tant qu'il n'est pas vu.
-        f"            if(g_last_frame[{e}]!=g_oam_entries[{e}].frame){{ obj_frame_upload(g_vram_base[{e}], "
-        f"sprite_{c_sym(sp.name)}Tiles, g_oam_entries[{e}].frame, {sp.tiles_per_frame}); "
-        f"g_last_frame[{e}]=g_oam_entries[{e}].frame; }}",
+        # n'arrive jamais ici, donc ne recopie rien tant qu'il n'est pas vu. g_last_frame
+        # n'est posé que si obj_frame_upload a bien empilé (retour vrai) : file pleine ->
+        # fenêtre laissée périmée, réessayée à l'image suivante, pas crue fraîche.
+        f"            if(g_last_frame[{e}]!=g_oam_entries[{e}].frame && obj_frame_upload(g_vram_base[{e}], "
+        f"sprite_{c_sym(sp.name)}Tiles, g_oam_entries[{e}].frame, {sp.tiles_per_frame})) "
+        f"g_last_frame[{e}]=g_oam_entries[{e}].frame;",
         f"            shadow_oam[_o].attr0=(sy&0xFF)|(g_oam_entries[{e}].obj_mode<<10)|({sp.oam_shape}<<14);",
         f"            shadow_oam[_o].attr1=(sx&0x1FF)|(fh<<12)|(fv<<13)|({sp.oam_size}<<14);",
         f"            shadow_oam[_o].attr2=(ti&0x3FF)|(g_oam_entries[{e}].priority<<10)|(g_oam_entries[{e}].pal_bank<<12);",

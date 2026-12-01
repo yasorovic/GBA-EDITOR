@@ -59,7 +59,7 @@ static void sfx_play(int id, int volume, int unused){ (void)id; (void)volume; (v
 s16 g_vram_base_tbl[2]; const s16* g_vram_base = g_vram_base_tbl;
 s16 g_last_frame[2];
 const unsigned int sprite_PlayerTiles[4096] = {0};
-void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
+int obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; return 1; }
 @SPAWN@
 AffCache g_aff_cache[2];
 @TABLES@

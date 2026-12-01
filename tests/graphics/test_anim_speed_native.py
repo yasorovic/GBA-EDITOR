@@ -30,7 +30,7 @@ A g_actors[1]; O g_oam_entries[1];
    vitesse d'animation, pas le contenu VRAM). */
 const unsigned int sprite_PlayerTiles[1] = {0};
 s16 g_vram_base_tbl[1]; const s16* g_vram_base = g_vram_base_tbl;
-static void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
+static int obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; return 1; }
 %(tables)s
 int main(void) {
     int state, dx, face, speed, nticks;

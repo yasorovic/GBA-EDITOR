@@ -56,8 +56,10 @@ extern s16 g_last_frame[];       /* frame présente dans la fenêtre de chaque e
 /* Empile la recopie d'une frame OBJ dans sa fenêtre VRAM (vidée au VBlank par
    obj_frame_commit, cf. gba_engine.h). Fonction partagée : les scripts l'appellent via
    actor_set_appearance (activate_sprite) depuis leur propre unité, et elle est définie
-   une fois dans l'unité du main. Une sonde hôte peut la redéfinir (non statique). */
-extern void obj_frame_upload(int tile, const void *sheet, int frame, int tpf);
+   une fois dans l'unité du main. Une sonde hôte peut la redéfinir (non statique).
+   Renvoie 1 si empilé, 0 si la file était pleine (l'appelant ne marque alors pas la
+   fenêtre à jour et réessaie à l'image suivante). */
+extern int obj_frame_upload(int tile, const void *sheet, int frame, int tpf);
 /* L'entrée OAM qu'un acteur affiche, par le lien `Actor.oam_entry` (cf.
    actor_types_static.h). Seuls les accesseurs de script passent par ici : le C
    émis au build connaît l'indice et adresse `g_oam_entries[k]` directement.

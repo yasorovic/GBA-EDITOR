@@ -49,18 +49,23 @@ static void copy16(vu16*d, const void*s, u32 b) {
    symbole partagé — les scripts l'appellent via actor_set_appearance (activate_sprite),
    dans leur propre unité de compilation ; elle est donc non statique, définie ici (unité
    du main) et déclarée extern dans runtime_api_inline.h. La file et le commit restent
-   locaux au main. Même latence d'une frame que les palettes (coût accepté). */
+   locaux au main. Même latence d'une frame que les palettes (coût accepté).
+   Renvoie 1 si la recopie a été empilée, 0 si la file était pleine : l'appelant (le C
+   émis au rendu OAM) ne marque la fenêtre à jour (`g_last_frame`) que sur 1, pour qu'un
+   upload non empilé soit réessayé à l'image suivante (la file se vide à chaque VBlank)
+   au lieu d'être cru fait. Découple « marqué frais » de « réellement empilé ». */
 #define OBJ_FRAME_QUEUE_MAX 256
 typedef struct { const void *sheet; s16 tile; s16 frame; u8 tpf; } ObjFrameUpload;
 static ObjFrameUpload g_obj_frame_queue[OBJ_FRAME_QUEUE_MAX];
 static int g_obj_frame_queue_n;
 
-void obj_frame_upload(int tile, const void *sheet, int frame, int tpf) {
-    /* File pleine (jamais atteint en pratique : au plus une entrée par fenêtre
-       affichée) : on laisse tomber plutôt que de déchirer par une copie immédiate. */
-    if (g_obj_frame_queue_n >= OBJ_FRAME_QUEUE_MAX) return;
+int obj_frame_upload(int tile, const void *sheet, int frame, int tpf) {
+    /* File pleine : on laisse tomber (plutôt que déchirer par une copie immédiate) et on
+       renvoie 0 ; l'appelant garde `g_last_frame` périmé et réessaie l'image suivante. */
+    if (g_obj_frame_queue_n >= OBJ_FRAME_QUEUE_MAX) return 0;
     ObjFrameUpload *e = &g_obj_frame_queue[g_obj_frame_queue_n++];
     e->sheet = sheet; e->tile = (s16)tile; e->frame = (s16)frame; e->tpf = (u8)tpf;
+    return 1;
 }
 
 static void __attribute__((unused)) obj_frame_commit(void) {

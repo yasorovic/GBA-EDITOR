@@ -42,7 +42,7 @@ void window_show(int id, int on);
 const unsigned int sprite_BellTiles[1] = {0};
 s16 g_vram_base_tbl[8]; const s16* g_vram_base = g_vram_base_tbl;
 s16 g_last_frame[8];
-void obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; }
+int obj_frame_upload(int t, const void* s, int f, int tpf){ (void)t;(void)s;(void)f;(void)tpf; return 1; }
 
 @SPAWN@
 
