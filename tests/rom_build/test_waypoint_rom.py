@@ -36,4 +36,6 @@ def test_waypoint_compile_en_rom(tmp_path):
     worker.run()
     assert verdict == [True], [d.message for d in diagnostics if d.level == "error"]
     main = next((project.root / "build").rglob("main.c")).read_text(encoding="utf-8")
-    assert "PATH_SCENE_01_RONDE" in main.upper()
+    # Le Path Ronde (rang 0 de la scene) a son tableau de points en ROM. Le nom
+    # "Ronde" est resolu en rang a la compilation Lua : le symbole C porte le rang.
+    assert "g_path_points_Scene_01_0" in main
